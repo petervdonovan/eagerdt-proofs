@@ -1,0 +1,10 @@
+name = "eagerdt"
+defaultTargets = ["eagerdt"]
+
+[[lean_lib]]
+name = "eagerdt"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.28.0"
