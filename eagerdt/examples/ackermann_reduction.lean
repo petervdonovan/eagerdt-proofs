@@ -1,6 +1,7 @@
 import Mathlib.ModelTheory.Basic
 import Mathlib.ModelTheory.Satisfiability
 import Mathlib.ModelTheory.Syntax
+import Mathlib.ModelTheory.Semantics
 
 namespace AckermannsReduction
 
@@ -44,6 +45,29 @@ def rm_app: L.Sentence → (Ackermannfication L).Sentence
 def reduction (Γ: L.Theory): (L.withConstants (L.Term Empty)).Theory :=
   {rm_app γ | γ ∈ Γ}
 
-theorem equisatisfiability {L: FirstOrder.Language} (Γ: L.Theory): Γ.IsSatisfiable ↔ (reduction Γ).IsSatisfiable := sorry
+theorem equisatisfiability {L: FirstOrder.Language} (Γ: L.Theory): Γ.IsSatisfiable ↔ (reduction Γ).IsSatisfiable := by
+  constructor
+  . intro hsat
+    have model := Classical.choice hsat
+    constructor
+    refine {Carrier := model.Carrier, struc := ?_, is_model := ?_, nonempty' := ?_}
+    . constructor
+      . intro n f' points
+        cases f' with
+        | inl f => exact model.struc.funMap f points
+        | inr t =>
+          simp at t
+          split at t
+          . exact t.realize (λ e ↦ by cases e)
+          . aesop
+      . intro n r' points
+        cases r' with
+        | inl r => exact model.struc.RelMap r points
+        | inr t =>
+          simp at t
+          cases t
+    . sorry
+    . exact model.nonempty'
+  . sorry
 
 end AckermannsReduction
