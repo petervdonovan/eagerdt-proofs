@@ -1,5 +1,5 @@
 name = "eagerdt"
-defaultTargets = ["eagerdt"]
+defaultTargets = []
 
 [[lean_lib]]
 name = "eagerdt"

@@ -19,38 +19,6 @@ open FirstOrder.Language
 
 variable (ϕ : L →ᴸ L')
 
--- inductive TermUsesOnly (ϕ : L →ᴸ L'): L'.Term α → Prop
---   | var (a: α): TermUsesOnly ϕ (.var a)
---   | func {n: ℕ} (f: L.Functions n) (ts': Fin n → L'.Term α): TermUsesOnly ϕ (.func (ϕ.onFunction f) ts')
-
--- inductive FormulaUsesOnly (ϕ : L →ᴸ L'): {n: ℕ} → L'.BoundedFormula α n → Prop
---   | falsum: FormulaUsesOnly ϕ .falsum
---   | equal {n: ℕ} {t₁ t₂ : L'.Term (α ⊕ Fin n)}
---     (h₁ : TermUsesOnly ϕ t₁)
---     (h₂ : TermUsesOnly ϕ t₂):
---     FormulaUsesOnly ϕ (.equal t₁ t₂)
---   | rel {n : ℕ} (R : L'.Relations n) {ts : Fin n → L'.Term _}
---     (hv : ∀ i, TermUsesOnly ϕ (ts i)) :
---     FormulaUsesOnly ϕ (.rel R ts)
---   | imp {n: ℕ} {φ ψ : L'.BoundedFormula α n}
---     (hφ : FormulaUsesOnly ϕ φ)
---     (hψ : FormulaUsesOnly ϕ ψ) :
---     FormulaUsesOnly ϕ (.imp φ ψ)
---   | all {n: ℕ} {φ : L'.BoundedFormula α (n + 1)}
---     (hφ : FormulaUsesOnly ϕ φ) :
---     FormulaUsesOnly ϕ (.all φ)
-
--- def restrict_term: L'.Term α → L.Term α
---   | .var a => .var a
---   | .func f ts => .
-
--- def restrict_formula: L'.BoundedFormula α n → L.BoundedFormula α n
---   | .falsum => .falsum
---   | .equal t₁ t₂ => .equal (restrict_term t₁) (restrict_term t₂)
---   | .rel R ts => .falsum
---   | .imp φ₁ φ₂ => .falsum
---   | .all φ' => .falsum
-
 theorem reduct_term_realize
   (t: L.Term α)
   (M: Type*)
