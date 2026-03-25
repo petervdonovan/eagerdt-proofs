@@ -41,7 +41,7 @@ def embed_formula {l: ℕ}: L.BoundedFormula α l → L.Anf.BoundedFormula α l
   | .imp φ₁ φ₂ => .imp (embed_formula φ₁) (embed_formula φ₂)
   | .all φ' => .all (embed_formula φ')
 
-def flatten_term (t: L.Term Empty): Set L.Anf.Sentence := match t with
+def flatten_term (t: L.GroundTerm): Set L.Anf.Sentence := match t with
   | @FirstOrder.Language.Term.func _ _ l f ts =>
     let t' := FirstOrder.Language.Term.func ((.inl f): L.Anf.Functions l) (λ i ↦ i |> ts |> asConst)
     {.equal (t |> asConst |> fromGroundTerm) (t' |> fromGroundTerm)}
@@ -73,12 +73,105 @@ def canonicalEmbedding : L →ᴸ L.Anf := {
   onRelation := λ _ R ↦ .inl R
 }
 
+variable {M: Type u}
+variable (struct: L.Structure M) (struct': L.Anf.Structure M)
+
+def model2AnfModel: L.Anf.Structure M :=
+  {
+    funMap := λ {n} f xs ↦ by cases n with
+        | zero =>
+          simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
+          cases f with
+          | inl f => exact struct.funMap f default
+          | inr f => exact f.realize default
+        | succ n =>
+          simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
+          cases f with
+          | inl f => exact struct.funMap f xs
+          | inr f => contradiction
+    RelMap := λ f xs ↦ by
+      simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
+      cases f with
+      | inl f => exact struct.RelMap f xs
+      | inr f => contradiction
+  }
+
+def anfModel2Model (struct': L.Anf.Structure M): L.Structure M :=
+  {
+    funMap := λ f xs ↦ struct'.funMap (.inl f) xs
+    RelMap := λ f xs ↦ struct'.RelMap (.inl f) xs
+  }
+
+-- def anfModel2Model_model2AnfModel:
+--   @anfModel2Model L M ∘ @model2AnfModel L M = id := sorry
+
+def Empty0.{u'} {C : Sort u'}: Empty ⊕ Fin 0 → C
+  | .inl val => by contradiction
+  | .inr val => by cases val with
+    | mk val isLt => contradiction
+
+lemma hsumelim: @Sum.elim Empty (Fin 0) M default default = default := by
+  unfold Sum.elim
+  funext nope
+  exact Empty0 nope
+
+syntax (name := expand_realize) "expand_realize" ("at" Lean.Parser.Tactic.locationHyp)? : tactic
+
+macro_rules
+  | `(tactic| expand_realize) =>
+      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize])
+  | `(tactic| expand_realize at $target) =>
+      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize] at $target)
+
+lemma realize_relabel_empty
+  (struct : L.Structure M)
+  (t: L.GroundTerm):
+  (fromGroundTerm t).realize (default: Empty ⊕ Fin 0 → M) = t.realize (default: Empty → M) := match t with
+  | @FirstOrder.Language.Term.func _ _ l f ts =>
+    have ih: ∀ i, (fromGroundTerm (ts i)).realize default = (ts i).realize default := λ i ↦ realize_relabel_empty struct (ts i)
+    by
+      simp_all only [fromGroundTerm, FirstOrder.Language.Term.relabel, FirstOrder.Language.Term.realize]
+  | .var _ => by contradiction
+
+theorem flattenTerm_sameInterpretationUnderModel
+  {struct': L.Anf.Structure M} {t: L.GroundTerm}
+  (hsat: M ⊨ flatten_term t):
+  letI := anfModel2Model struct'
+  t.realize (default: _ → M) = (asConst t).realize default :=
+  letI struct := anfModel2Model struct'
+  match hmatch: t with
+  | @FirstOrder.Language.Term.func _ _ l f ts => by
+    simp [flatten_term] at hsat
+    have ih0: ∀ i, M ⊨ flatten_term (ts i) := by aesop
+    have ih: ∀ i, (ts i).realize (default: _ → M) = (asConst (ts i)).realize default :=
+      λ i ↦ flattenTerm_sameInterpretationUnderModel (ih0 i)
+    rw [FirstOrder.Language.Term.realize]
+    conv =>
+      lhs; rhs; enter [i]; rw [ih i]
+    have heq: (fromGroundTerm (asConst (FirstOrder.Language.func f ts))).realize (default: _ → M) =
+      (fromGroundTerm (FirstOrder.Language.func (Sum.inl f) fun i => asConst (ts i))).realize (default: _ → M) := by
+        have hsat0 := hsat.left
+        expand_realize at hsat0
+        simp only [hsumelim] at hsat0
+        subst hmatch
+        simp_all only [FirstOrder.Language.Theory.model_iff, FirstOrder.Language.constantsOn_Functions,
+          FirstOrder.Language.constantsOnFunc, struct]
+    have heq2: (asConst (FirstOrder.Language.func f ts)).realize (default: _ → M) =
+      (FirstOrder.Language.func (Sum.inl f) fun i => asConst (ts i)).realize default := by
+      repeat' rw [realize_relabel_empty struct'] at heq
+      assumption
+    rw [heq2]
+    aesop
+  | .var _ => by contradiction
+
+
 theorem equisatisfiability
   (γ: L.Sentence):
     (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L.Anf.Structure M,
       M ⊨ (rewrite_sentence γ)) ↔
     (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M,
-      M ⊨ γ) := match γ with
+      M ⊨ γ) :=
+  match γ with
   | .falsum => by
     constructor
     . intro hexists_m
