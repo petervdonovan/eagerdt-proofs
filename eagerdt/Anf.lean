@@ -2,6 +2,7 @@ import Mathlib.ModelTheory.Basic
 import Mathlib.ModelTheory.Satisfiability
 import Mathlib.ModelTheory.Syntax
 import Mathlib.ModelTheory.Semantics
+import eagerdt.Reduct
 
 namespace FirstOrder.Language
 def GroundTerm (L: FirstOrder.Language) := L.Term Empty
@@ -60,7 +61,40 @@ def flatten_sentence: L.Sentence → L.Anf.Sentence × Set L.Anf.Sentence
   | .all φ =>
     (.all (embed_formula φ), {})
 
+def rewrite_sentence (γ: L.Sentence): L.Anf.Theory :=
+  let ⟨ γ', Γγ ⟩ := flatten_sentence γ
+  {γ'} ∪ Γγ
+
 def rewrite (Γ : L.Theory): L.Anf.Theory :=
-  ⋃ γ ∈ Γ, (let ⟨ γ', Γγ ⟩ := flatten_sentence γ; {γ'} ∪ Γγ)
+  ⋃ γ ∈ Γ, rewrite_sentence γ
+
+def canonicalEmbedding : L →ᴸ L.Anf := {
+  onFunction := λ _ f ↦ .inl f
+  onRelation := λ _ R ↦ .inl R
+}
+
+theorem equisatisfiability
+  (γ: L.Sentence):
+    (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L.Anf.Structure M,
+      M ⊨ (rewrite_sentence γ)) ↔
+    (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M,
+      M ⊨ γ) := match γ with
+  | .falsum => by
+    constructor
+    . intro hexists_m
+      rcases hexists_m with ⟨ M, hinhabited, struct' ⟩
+      simp [rewrite_sentence, flatten_sentence] at struct'
+      apply False.elim
+      aesop
+    . intro hexists_m
+      rcases hexists_m with ⟨ M, hinhabited, struct' ⟩
+      apply False.elim
+      aesop
+  | .equal t₁ t₂ => sorry
+  | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => sorry
+  | .imp φ₁ φ₂ => sorry
+  | .all φ =>
+    have heq: rewrite_sentence γ = {canonicalEmbedding.onBoundedFormula γ} := sorry
+    sorry
 
 end Anf

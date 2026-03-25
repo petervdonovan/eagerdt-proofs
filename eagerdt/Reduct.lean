@@ -102,7 +102,10 @@ theorem equisatisfiability
   (ϕ : L →ᴸ L')
   (hinjective: FirstOrder.Language.LHom.Injective ϕ)
   (γ: L.Sentence):
-  (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L'.Structure M, M ⊨ ϕ.onBoundedFormula γ) ↔ (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M, M ⊨ γ) := by
+    (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L'.Structure M,
+      M ⊨ ϕ.onBoundedFormula γ) ↔
+    (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M,
+      M ⊨ γ) := by
   constructor
   . intro hexists_m
     rcases hexists_m with ⟨M, hinhabited, struct', sat⟩
