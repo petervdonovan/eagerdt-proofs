@@ -120,9 +120,9 @@ syntax (name := expand_realize) "expand_realize" ("at" Lean.Parser.Tactic.locati
 
 macro_rules
   | `(tactic| expand_realize) =>
-      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize])
+      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize]; try simp only [Empty0Vars])
   | `(tactic| expand_realize at $target) =>
-      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize] at $target)
+      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize] at $target; try simp only [Empty0Vars] at $target)
 @[simp]
 lemma realize_relabel_empty
   (struct : L.Structure M)
@@ -180,7 +180,6 @@ theorem flattenTerm_sameInterpretationUnderModel
       (fromGroundTerm (FirstOrder.Language.func (Sum.inl f) fun i => asConst (ts i))).realize (default: _ → M) := by
         have hsat0 := hsat.left
         expand_realize at hsat0
-        simp only [Empty0Vars] at hsat0
         subst hmatch
         simp_all only [FirstOrder.Language.Theory.model_iff, FirstOrder.Language.constantsOn_Functions,
           FirstOrder.Language.constantsOnFunc, struct]
@@ -197,12 +196,16 @@ macro_rules
   | `(tactic| expand_rewriteSentence $struct' at $target) => `(tactic|
     simp [rewrite_sentence, flatten_sentence] at $target;
     expand_realize at $target;
-    simp at $target;
     rw [realize_relabel_empty' $struct'] at $target;
     rw [asConst'] at $target;
     simp at $target;
   )
 
+theorem logicalEquivalenceInCorrespondingModel
+  (γ: L.Sentence):
+    letI struct' := model2AnfModel struct
+    M ⊨ rewrite_sentence γ ↔ M ⊨ γ :=
+  sorry
 
 theorem equisatisfiability
   (γ: L.Sentence):
@@ -213,6 +216,8 @@ theorem equisatisfiability
   by
   intro hexists_m
   rcases hexists_m with ⟨ M, hinhabited, struct', sat ⟩
+  let struct := anfModel2Model struct'
+  refine ⟨M, hinhabited, struct, ?_⟩
   exact match γ with
   | .falsum => by
     expand_realize
@@ -221,9 +226,6 @@ theorem equisatisfiability
     aesop
   | .equal t₁ t₂ => by
     expand_realize
-    simp only [Empty0Vars]
-    let struct := anfModel2Model struct'
-    refine ⟨M, hinhabited, struct, ?_⟩
     expand_rewriteSentence struct' at sat
     have ⟨ satmain, satside ⟩ := sat
     have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) := by
@@ -239,8 +241,37 @@ theorem equisatisfiability
     rwa [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty'] at satmain
   | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => by
     expand_realize
-    sorry
-  | .imp φ₁ φ₂ => sorry
+    simp [rewrite_sentence, flatten_sentence] at sat
+    expand_realize at sat
+    let ⟨ satMain, satSide ⟩ := sat
+    have modelsFlat: ∀ i, M ⊨ flatten_term (toGroundTerm (ts i)) := by
+      intro i
+      simp_all only [true_and, FirstOrder.Language.Theory.model_iff]
+      intro φ intheory
+      apply satSide φ i intheory
+    have flateqs := λ i ↦ flattenTerm_sameInterpretationUnderModel (modelsFlat i)
+    conv at satMain =>
+      rhs; enter [i];
+      rw [realize_relabel_empty' struct']
+      rw [asConst']
+      simp
+      rw [←(flateqs i), ←realize_relabel_empty']
+      simp
+    simp_all only [FirstOrder.Language.Theory.model_iff, struct]
+    exact satMain
+  | .imp φ₁ φ₂ => by
+    expand_realize
+    simp [rewrite_sentence, flatten_sentence] at sat
+    expand_realize at sat
+    have ⟨ satmain, satside ⟩ := sat
+    have iff1': FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ (rewrite_sentence φ₁) := sorry
+    have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
+      rw [iff1']
+      -- apply equisatisfiability
+      sorry
+    have iff2: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₂ := sorry
+    rw [iff1, iff2] at satmain
+    apply satmain
   | .all φ =>
     have heq: rewrite_sentence γ = {canonicalEmbedding.onBoundedFormula γ} := sorry
     sorry,
