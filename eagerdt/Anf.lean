@@ -78,22 +78,22 @@ variable (struct: L.Structure M) (struct': L.Anf.Structure M)
 
 def model2AnfModel: L.Anf.Structure M :=
   {
-    funMap := λ {n} f xs ↦ by cases n with
-        | zero =>
-          simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
-          cases f with
-          | inl f => exact struct.funMap f default
-          | inr f => exact f.realize default
-        | succ n =>
-          simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
-          cases f with
-          | inl f => exact struct.funMap f xs
-          | inr f => contradiction
-    RelMap := λ f xs ↦ by
-      simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
-      cases f with
-      | inl f => exact struct.RelMap f xs
-      | inr f => contradiction
+    funMap := λ {n} f xs ↦ match n with
+        | .zero =>
+          -- simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
+          match f with
+          | .inl f => struct.funMap f xs
+          | .inr f => f.realize default
+        | .succ n =>
+          -- simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
+          match f with
+          | .inl f => struct.funMap f xs
+          | .inr f => by contradiction
+    RelMap := λ f xs ↦
+      -- simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
+      match f with
+      | .inl f => struct.RelMap f xs
+      | .inr f => by contradiction
   }
 
 def anfModel2Model (struct': L.Anf.Structure M): L.Structure M :=
@@ -102,8 +102,19 @@ def anfModel2Model (struct': L.Anf.Structure M): L.Structure M :=
     RelMap := λ f xs ↦ struct'.RelMap (.inl f) xs
   }
 
--- def anfModel2Model_model2AnfModel:
---   @anfModel2Model L M ∘ @model2AnfModel L M = id := sorry
+def anfModel2Model_model2AnfModel:
+  anfModel2Model (model2AnfModel struct) = struct := by
+  simp [anfModel2Model]
+  ext n f xs
+  . rw [FirstOrder.Language.Structure.funMap]
+    cases n with
+    | zero =>
+      rw [FirstOrder.Language.Structure.funMap]
+      simp
+      rw [model2AnfModel]
+    | succ n => simp_all only [model2AnfModel]
+  . simp_all only [model2AnfModel]
+
 
 def Empty0.{u'} {C : Sort u'}: Empty ⊕ Fin 0 → C
   | .inl val => by contradiction
@@ -203,21 +214,11 @@ macro_rules
 
 theorem logicalEquivalenceInCorrespondingModel
   (γ: L.Sentence):
-    letI struct' := model2AnfModel struct
-    M ⊨ rewrite_sentence γ ↔ M ⊨ γ :=
-  sorry
-
-theorem equisatisfiability
-  (γ: L.Sentence):
-    (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L.Anf.Structure M,
-      M ⊨ (rewrite_sentence γ)) ↔
-    (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M,
-      M ⊨ γ) := ⟨
+    letI := model2AnfModel struct
+    M ⊨ rewrite_sentence γ ↔ M ⊨ γ := ⟨
   by
-  intro hexists_m
-  rcases hexists_m with ⟨ M, hinhabited, struct', sat ⟩
-  let struct := anfModel2Model struct'
-  refine ⟨M, hinhabited, struct, ?_⟩
+  intro sat
+  let struct' := model2AnfModel struct
   exact match γ with
   | .falsum => by
     expand_realize
@@ -238,7 +239,8 @@ theorem equisatisfiability
       exact satside φ (.inr intheory)
     have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
     have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
-    rwa [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty'] at satmain
+    rw [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty', anfModel2Model_model2AnfModel] at satmain
+    exact satmain
   | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => by
     expand_realize
     simp [rewrite_sentence, flatten_sentence] at sat
@@ -250,6 +252,9 @@ theorem equisatisfiability
       intro φ intheory
       apply satSide φ i intheory
     have flateqs := λ i ↦ flattenTerm_sameInterpretationUnderModel (modelsFlat i)
+    have heq: struct'.RelMap (Sum.inl R) = struct.RelMap R := by
+      simp_all only [true_and, FirstOrder.Language.Theory.model_iff, FirstOrder.Language.constantsOn_Relations, struct']
+      rfl
     conv at satMain =>
       rhs; enter [i];
       rw [realize_relabel_empty' struct']
@@ -257,8 +262,8 @@ theorem equisatisfiability
       simp
       rw [←(flateqs i), ←realize_relabel_empty']
       simp
-    simp_all only [FirstOrder.Language.Theory.model_iff, struct]
-    exact satMain
+    rw [heq, anfModel2Model_model2AnfModel] at satMain
+    simp_all only [FirstOrder.Language.Theory.model_iff]
   | .imp φ₁ φ₂ => by
     expand_realize
     simp [rewrite_sentence, flatten_sentence] at sat
@@ -267,8 +272,7 @@ theorem equisatisfiability
     have iff1': FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ (rewrite_sentence φ₁) := sorry
     have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
       rw [iff1']
-      -- apply equisatisfiability
-      sorry
+      apply logicalEquivalenceInCorrespondingModel
     have iff2: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₂ := sorry
     rw [iff1, iff2] at satmain
     apply satmain
@@ -277,10 +281,7 @@ theorem equisatisfiability
     sorry,
   match γ with
   | .falsum => by
-    intro hexists_m
-    rcases hexists_m with ⟨ M, hinhabited, struct' ⟩
     apply False.elim
-    aesop
   | .equal t₁ t₂ => by
     sorry
   | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => sorry
@@ -289,5 +290,12 @@ theorem equisatisfiability
     have heq: rewrite_sentence γ = {canonicalEmbedding.onBoundedFormula γ} := sorry
     sorry
   ⟩
+
+theorem equisatisfiability
+  (γ: L.Sentence):
+    (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L.Anf.Structure M,
+      M ⊨ (rewrite_sentence γ)) ↔
+    (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M,
+      M ⊨ γ) := by sorry
 
 end Anf
