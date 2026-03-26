@@ -192,61 +192,71 @@ theorem flattenTerm_sameInterpretationUnderModel
     aesop
   | .var _ => by contradiction
 
+syntax "expand_rewriteSentence" term ("at" Lean.Parser.Tactic.locationHyp)? : tactic
+macro_rules
+  | `(tactic| expand_rewriteSentence $struct' at $target) => `(tactic|
+    simp [rewrite_sentence, flatten_sentence] at $target;
+    expand_realize at $target;
+    simp at $target;
+    rw [realize_relabel_empty' $struct'] at $target;
+    rw [asConst'] at $target;
+    simp at $target;
+  )
+
 
 theorem equisatisfiability
   (γ: L.Sentence):
     (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L.Anf.Structure M,
       M ⊨ (rewrite_sentence γ)) ↔
     (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M,
-      M ⊨ γ) :=
+      M ⊨ γ) := ⟨
+  by
+  intro hexists_m
+  rcases hexists_m with ⟨ M, hinhabited, struct', sat ⟩
+  exact match γ with
+  | .falsum => by
+    expand_realize
+    simp [rewrite_sentence, flatten_sentence] at sat
+    apply False.elim
+    aesop
+  | .equal t₁ t₂ => by
+    expand_realize
+    simp only [Empty0Vars]
+    let struct := anfModel2Model struct'
+    refine ⟨M, hinhabited, struct, ?_⟩
+    expand_rewriteSentence struct' at sat
+    have ⟨ satmain, satside ⟩ := sat
+    have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) := by
+      simp only [FirstOrder.Language.Theory.model_iff]
+      intro φ intheory
+      exact satside φ (.inl intheory)
+    have models_t2_flat: M ⊨ flatten_term (toGroundTerm t₂) := by
+      simp only [FirstOrder.Language.Theory.model_iff]
+      intro φ intheory
+      exact satside φ (.inr intheory)
+    have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
+    have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
+    rwa [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty'] at satmain
+  | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => by
+    expand_realize
+    sorry
+  | .imp φ₁ φ₂ => sorry
+  | .all φ =>
+    have heq: rewrite_sentence γ = {canonicalEmbedding.onBoundedFormula γ} := sorry
+    sorry,
   match γ with
   | .falsum => by
-    constructor
-    . intro hexists_m
-      rcases hexists_m with ⟨ M, hinhabited, struct' ⟩
-      simp [rewrite_sentence, flatten_sentence] at struct'
-      apply False.elim
-      aesop
-    . intro hexists_m
-      rcases hexists_m with ⟨ M, hinhabited, struct' ⟩
-      apply False.elim
-      aesop
+    intro hexists_m
+    rcases hexists_m with ⟨ M, hinhabited, struct' ⟩
+    apply False.elim
+    aesop
   | .equal t₁ t₂ => by
-    constructor
-    . intro hexists_m
-      rcases hexists_m with ⟨M, hinhabited, struct', sat⟩
-      expand_realize
-      simp only [Empty0Vars]
-      let struct := anfModel2Model struct'
-      refine ⟨M, hinhabited, struct, ?_⟩
-      -- unfold FirstOrder.Language.Theory.Model.realize_of_mem at sat
-      simp [rewrite_sentence, flatten_sentence] at sat
-      expand_realize at sat
-      simp at sat
-      rw [realize_relabel_empty' struct' (asConst' t₁)] at sat
-      rw [asConst'] at sat
-      simp at sat
-      have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) := by
-        simp_all only [FirstOrder.Language.Theory.model_iff]
-        intro φ a
-        obtain ⟨left, right⟩ := sat
-        apply right
-        simp_all only [true_or]
-      have models_t2_flat: M ⊨ flatten_term (toGroundTerm t₂) := by
-        simp_all only [FirstOrder.Language.Theory.model_iff]
-        intro φ a
-        obtain ⟨left, right⟩ := sat
-        apply right
-        simp_all only [or_true]
-      have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
-      have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
-      have sat0 := sat.1
-      rwa [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty'] at sat0
-    . sorry
+    sorry
   | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => sorry
   | .imp φ₁ φ₂ => sorry
   | .all φ =>
     have heq: rewrite_sentence γ = {canonicalEmbedding.onBoundedFormula γ} := sorry
     sorry
+  ⟩
 
 end Anf
