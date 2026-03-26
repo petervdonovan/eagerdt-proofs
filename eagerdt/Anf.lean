@@ -110,7 +110,8 @@ def Empty0.{u'} {C : Sort u'}: Empty ⊕ Fin 0 → C
   | .inr val => by cases val with
     | mk val isLt => contradiction
 
-lemma hsumelim: @Sum.elim Empty (Fin 0) M default default = default := by
+@[simp]
+lemma Empty0Vars: @Sum.elim Empty (Fin 0) M default default = default := by
   unfold Sum.elim
   funext nope
   exact Empty0 nope
@@ -122,7 +123,7 @@ macro_rules
       `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize])
   | `(tactic| expand_realize at $target) =>
       `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize] at $target)
-
+@[simp]
 lemma realize_relabel_empty
   (struct : L.Structure M)
   (t: L.GroundTerm):
@@ -132,12 +133,39 @@ lemma realize_relabel_empty
     by
       simp_all only [fromGroundTerm, FirstOrder.Language.Term.relabel, FirstOrder.Language.Term.realize]
   | .var _ => by contradiction
+@[simp]
+lemma toGroundTerm_fromGroundTerm (t: L.GroundTerm):
+  toGroundTerm (fromGroundTerm t) = t := by
+  rw [toGroundTerm, fromGroundTerm]
+  simp only [FirstOrder.Language.Term.relabel_relabel]
+  conv =>
+    lhs; lhs; enter [a]; simp
+  change FirstOrder.Language.Term.relabel id t = t
+  rw [FirstOrder.Language.Term.relabel_id]
+@[simp]
+lemma fromGroundTerm_toGroundTerm (t: L.Term (Empty ⊕ Fin 0)):
+  fromGroundTerm (toGroundTerm t) = t := by
+  rw [toGroundTerm, fromGroundTerm]
+  simp only [FirstOrder.Language.Term.relabel_relabel]
+  conv =>
+    lhs; lhs; enter [a]; exact (Empty0 a)
+  change FirstOrder.Language.Term.relabel id t = t
+  rw [FirstOrder.Language.Term.relabel_id]
+
+lemma realize_relabel_empty'
+  (struct : L.Structure M)
+  (t: L.Term (Empty ⊕ Fin 0)):
+    t.realize (default: Empty ⊕ Fin 0 → M) = (toGroundTerm t).realize (default: Empty → M) := by
+  rw [←(fromGroundTerm_toGroundTerm t)]
+  have result := realize_relabel_empty struct (toGroundTerm t)
+  simp at result
+  simpa
 
 theorem flattenTerm_sameInterpretationUnderModel
   {struct': L.Anf.Structure M} {t: L.GroundTerm}
   (hsat: M ⊨ flatten_term t):
-  letI := anfModel2Model struct'
-  t.realize (default: _ → M) = (asConst t).realize default :=
+    letI := anfModel2Model struct'
+    t.realize (default: _ → M) = (asConst t).realize default :=
   letI struct := anfModel2Model struct'
   match hmatch: t with
   | @FirstOrder.Language.Term.func _ _ l f ts => by
@@ -152,7 +180,7 @@ theorem flattenTerm_sameInterpretationUnderModel
       (fromGroundTerm (FirstOrder.Language.func (Sum.inl f) fun i => asConst (ts i))).realize (default: _ → M) := by
         have hsat0 := hsat.left
         expand_realize at hsat0
-        simp only [hsumelim] at hsat0
+        simp only [Empty0Vars] at hsat0
         subst hmatch
         simp_all only [FirstOrder.Language.Theory.model_iff, FirstOrder.Language.constantsOn_Functions,
           FirstOrder.Language.constantsOnFunc, struct]
@@ -183,7 +211,38 @@ theorem equisatisfiability
       rcases hexists_m with ⟨ M, hinhabited, struct' ⟩
       apply False.elim
       aesop
-  | .equal t₁ t₂ => sorry
+  | .equal t₁ t₂ => by
+    constructor
+    . intro hexists_m
+      rcases hexists_m with ⟨M, hinhabited, struct', sat⟩
+      expand_realize
+      simp only [Empty0Vars]
+      let struct := anfModel2Model struct'
+      refine ⟨M, hinhabited, struct, ?_⟩
+      -- unfold FirstOrder.Language.Theory.Model.realize_of_mem at sat
+      simp [rewrite_sentence, flatten_sentence] at sat
+      expand_realize at sat
+      simp at sat
+      rw [realize_relabel_empty' struct' (asConst' t₁)] at sat
+      rw [asConst'] at sat
+      simp at sat
+      have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) := by
+        simp_all only [FirstOrder.Language.Theory.model_iff]
+        intro φ a
+        obtain ⟨left, right⟩ := sat
+        apply right
+        simp_all only [true_or]
+      have models_t2_flat: M ⊨ flatten_term (toGroundTerm t₂) := by
+        simp_all only [FirstOrder.Language.Theory.model_iff]
+        intro φ a
+        obtain ⟨left, right⟩ := sat
+        apply right
+        simp_all only [or_true]
+      have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
+      have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
+      have sat0 := sat.1
+      rwa [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty'] at sat0
+    . sorry
   | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => sorry
   | .imp φ₁ φ₂ => sorry
   | .all φ =>
