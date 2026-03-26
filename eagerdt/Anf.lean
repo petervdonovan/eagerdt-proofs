@@ -30,16 +30,21 @@ def asConst (t: L.GroundTerm): L.Anf.GroundTerm := (.func ((.inr t): L.Anf.Funct
 def asConst': L.Term (Empty ⊕ Fin 0) → L.Anf.Term (Empty ⊕ Fin 0) :=
   fromGroundTerm ∘ asConst ∘ toGroundTerm
 
-def embed_term: L.Term α → L.Anf.Term α
-  | .var a => .var a
-  | .func f ts => .func (.inl f) (λ i ↦ embed_term (ts i))
+-- def embed_term: L.Term α → L.Anf.Term α
+--   | .var a => .var a
+--   | .func f ts => .func (.inl f) (λ i ↦ embed_term (ts i))
 
-def embed_formula {l: ℕ}: L.BoundedFormula α l → L.Anf.BoundedFormula α l
-  | .falsum => .falsum
-  | .equal t₁ t₂ => .equal (embed_term t₁) (embed_term t₂)
-  | .rel R ts => .rel (.inl R) (embed_term ∘ ts)
-  | .imp φ₁ φ₂ => .imp (embed_formula φ₁) (embed_formula φ₂)
-  | .all φ' => .all (embed_formula φ')
+-- def embed_formula {l: ℕ}: L.BoundedFormula α l → L.Anf.BoundedFormula α l
+--   | .falsum => .falsum
+--   | .equal t₁ t₂ => .equal (embed_term t₁) (embed_term t₂)
+--   | .rel R ts => .rel (.inl R) (embed_term ∘ ts)
+--   | .imp φ₁ φ₂ => .imp (embed_formula φ₁) (embed_formula φ₂)
+--   | .all φ' => .all (embed_formula φ')
+
+def canonicalEmbedding : L →ᴸ L.Anf := {
+  onFunction := λ _ f ↦ .inl f
+  onRelation := λ _ R ↦ .inl R
+}
 
 def flatten_term (t: L.GroundTerm): Set L.Anf.Sentence := match t with
   | @FirstOrder.Language.Term.func _ _ l f ts =>
@@ -59,7 +64,7 @@ def flatten_sentence: L.Sentence → L.Anf.Sentence × Set L.Anf.Sentence
     let ⟨ ⟨ φ₁', Γ₁⟩, ⟨ φ₂', Γ₂ ⟩ ⟩ := (flatten_sentence φ₁, flatten_sentence φ₂)
     (.imp φ₁' φ₂', Γ₁ ∪ Γ₂)
   | .all φ =>
-    (.all (embed_formula φ), {})
+    (.all (canonicalEmbedding.onBoundedFormula φ), {})
 
 def rewrite_sentence (γ: L.Sentence): L.Anf.Theory :=
   let ⟨ γ', Γγ ⟩ := flatten_sentence γ
@@ -67,11 +72,6 @@ def rewrite_sentence (γ: L.Sentence): L.Anf.Theory :=
 
 def rewrite (Γ : L.Theory): L.Anf.Theory :=
   ⋃ γ ∈ Γ, rewrite_sentence γ
-
-def canonicalEmbedding : L →ᴸ L.Anf := {
-  onFunction := λ _ f ↦ .inl f
-  onRelation := λ _ R ↦ .inl R
-}
 
 variable {M: Type u}
 variable (struct: L.Structure M) (struct': L.Anf.Structure M)
@@ -224,7 +224,7 @@ theorem logicalEquivalenceInCorrespondingModel
     expand_realize
     simp [rewrite_sentence, flatten_sentence] at sat
     apply False.elim
-    aesop
+    exact sat
   | .equal t₁ t₂ => by
     expand_realize
     expand_rewriteSentence struct' at sat
@@ -269,16 +269,39 @@ theorem logicalEquivalenceInCorrespondingModel
     simp [rewrite_sentence, flatten_sentence] at sat
     expand_realize at sat
     have ⟨ satmain, satside ⟩ := sat
-    have iff1': FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ (rewrite_sentence φ₁) := sorry
+    have iff1': FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ (rewrite_sentence φ₁) := by
+      simp [rewrite_sentence]
+      have ht: (∀ a ∈ (flatten_sentence φ₁).2, M ⊨ a) := by
+        intro a a_1
+        apply satside
+        simp_all only [true_or]
+      simp_all only [implies_true, and_self, and_true, struct']
+      rfl
+    have iff2': FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ (rewrite_sentence φ₂) := by
+      simp [rewrite_sentence]
+      have ht: (∀ a ∈ (flatten_sentence φ₂).2, M ⊨ a) := by
+        intro a a_1
+        apply satside
+        simp_all only [or_true]
+      simp_all only [implies_true, and_self, and_true, struct']
+      rfl
     have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
       rw [iff1']
       apply logicalEquivalenceInCorrespondingModel
-    have iff2: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₂ := sorry
+    have iff2: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₂ := by
+      rw [iff2']
+      apply logicalEquivalenceInCorrespondingModel
     rw [iff1, iff2] at satmain
     apply satmain
-  | .all φ =>
-    have heq: rewrite_sentence γ = {canonicalEmbedding.onBoundedFormula γ} := sorry
-    sorry,
+  | .all φ => by
+    have heq: rewrite_sentence φ.all = {canonicalEmbedding.onBoundedFormula φ.all} := by
+      simp [rewrite_sentence, flatten_sentence]
+    rw [heq] at sat
+    rw [←anfModel2Model_model2AnfModel struct]
+    rw [←Reduct.same_carrier_satisfiability canonicalEmbedding φ.all M]
+    simp_all only [FirstOrder.Language.LHom.onBoundedFormula, Nat.reduceAdd,
+      FirstOrder.Language.Theory.model_singleton_iff, struct']
+,
   match γ with
   | .falsum => by
     apply False.elim
