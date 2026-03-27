@@ -212,79 +212,142 @@ macro_rules
     simp at $target;
   )
 
+lemma anfModel_RelMap {n: ℕ} {R: L.Relations n}: (model2AnfModel struct).RelMap (Sum.inl R) = struct.RelMap R := by
+      simp_all only [FirstOrder.Language.constantsOn_Relations, model2AnfModel]
+
+@[simp]
+lemma models_rewrite_sentence_iff
+    (γ : L.Sentence) :
+    M ⊨ rewrite_sentence γ ↔
+      (M ⊨ (flatten_sentence γ).1 ∧
+       ∀ a ∈ (flatten_sentence γ).2, M ⊨ a) := by
+  expand_realize
+  simp [rewrite_sentence]
+  rfl
+
+lemma flatten_sentence_equal_side_left_mem
+    (t₁ t₂ : L.Term (Empty ⊕ Fin 0)) :
+    flatten_term (toGroundTerm t₁) ⊆ (rewrite_sentence (.equal t₁ t₂)) := by
+  rw [rewrite_sentence, flatten_sentence]
+  intro γ contained
+  simp_all only [Set.mem_union, true_or, or_true]
+
+lemma flatten_sentence_equal_side_right_mem
+    (t₁ t₂ : L.Term (Empty ⊕ Fin 0)) :
+    flatten_term (toGroundTerm t₂) ⊆ (rewrite_sentence (.equal t₁ t₂)) := by
+  rw [rewrite_sentence, flatten_sentence]
+  intro γ contained
+  simp_all only [Set.mem_union, or_true]
+
+lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fin 0)) :
+    letI := model2AnfModel struct
+    M ⊨ rewrite_sentence (.equal t₁ t₂) ↔ M ⊨ (.equal t₁ t₂) := ⟨
+  by
+  let struct' := model2AnfModel struct
+  intro sat
+  have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) := FirstOrder.Language.Theory.Model.mono sat (flatten_sentence_equal_side_left_mem t₁ t₂)
+  have models_t2_flat: M ⊨ flatten_term (toGroundTerm t₂) := FirstOrder.Language.Theory.Model.mono sat (flatten_sentence_equal_side_right_mem t₁ t₂)
+  have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
+  have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
+  expand_realize
+  dsimp [rewrite_sentence, flatten_sentence] at sat
+  expand_rewriteSentence struct' at sat
+  have ⟨ satmain, satside ⟩ := sat
+  rw [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty', anfModel2Model_model2AnfModel] at satmain
+  exact satmain
+  ,
+  sorry
+⟩
+
+lemma modelsRelImpliesModelsFlattenedTerms
+  {n: ℕ} {R: L.Relations n} {ts: Fin n → L.Term (Empty ⊕ Fin 0)}
+  (sat: M ⊨ rewrite_sentence (FirstOrder.Language.BoundedFormula.rel R ts)):
+  ∀ i, M ⊨ flatten_term (toGroundTerm (ts i)) := by
+  intro i
+  simp [rewrite_sentence, flatten_sentence] at sat
+  expand_realize at sat
+  let ⟨ satMain, satSide ⟩ := sat
+  simp_all only [true_and, FirstOrder.Language.Theory.model_iff]
+  intro φ intheory
+  apply satSide φ i intheory
+
+lemma modelsRelMainImpliesModelsRel
+  {n: ℕ} {R: L.Relations n} {ts: Fin n → L.Term (Empty ⊕ Fin 0)}
+  :
+  letI := model2AnfModel struct
+  M ⊨ rewrite_sentence (FirstOrder.Language.BoundedFormula.rel R ts) →
+  FirstOrder.Language.Structure.RelMap R fun i => FirstOrder.Language.Term.realize (default: Empty ⊕ Fin 0 → M) (ts i) := by
+  intro sat
+  let struct' := model2AnfModel struct
+  have modelsFlat := modelsRelImpliesModelsFlattenedTerms struct' sat
+  have flateqs := λ i ↦ flattenTerm_sameInterpretationUnderModel (modelsFlat i)
+  simp [rewrite_sentence, flatten_sentence] at sat
+  expand_realize at sat
+  let ⟨ satMain, satSide ⟩ := sat
+
+  conv at satMain =>
+    rhs; enter [i];
+    rw [realize_relabel_empty' struct']
+    rw [asConst']
+    simp
+    rw [←(flateqs i), ←realize_relabel_empty']
+    simp
+  rwa [anfModel_RelMap, anfModel2Model_model2AnfModel] at satMain
+
+lemma rel_logicalEquivalenceInCorrespondingModel {n: ℕ} (R: L.Relations n) (ts: Fin _ → L.Term (Empty ⊕ Fin 0)) :
+    letI := model2AnfModel struct
+    M ⊨ rewrite_sentence (.rel R ts) ↔ M ⊨ (.rel R ts) := ⟨
+  by
+  let struct' := model2AnfModel struct
+  intro sat
+  have modelsRel := modelsRelMainImpliesModelsRel struct sat
+  expand_realize
+  simp_all only [FirstOrder.Language.Theory.model_iff]
+  ,
+  sorry
+⟩
+
+lemma satImpMainIffSatImp {φ₁ φ₂ : L.Formula Empty}
+  (sat: M ⊨ rewrite_sentence (φ₁.imp φ₂))
+  :
+  (M ⊨ (flatten_sentence φ₁).1 ↔ M ⊨ (@rewrite_sentence L φ₁))
+  ∧ (M ⊨ (flatten_sentence φ₂).1 ↔ M ⊨ (@rewrite_sentence L φ₂)) := by
+  simp [rewrite_sentence, flatten_sentence] at sat
+  expand_realize at sat
+  have ⟨ satmain, satside ⟩ := sat
+  simp [rewrite_sentence]
+  have ht: (∀ a ∈ (flatten_sentence φ₁).2, M ⊨ a) := by
+    intro a a_1
+    apply satside
+    simp_all only [true_or]
+  have htt: (∀ a ∈ (flatten_sentence φ₂).2, M ⊨ a) := by
+    intro a a_1
+    apply satside
+    simp_all only [or_true]
+  simp_all only [implies_true, and_self]
+
 theorem logicalEquivalenceInCorrespondingModel
   (γ: L.Sentence):
     letI := model2AnfModel struct
     M ⊨ rewrite_sentence γ ↔ M ⊨ γ := ⟨
   by
-  intro sat
   let struct' := model2AnfModel struct
+  intro sat
   exact match γ with
   | .falsum => by
     expand_realize
     simp [rewrite_sentence, flatten_sentence] at sat
-    apply False.elim
-    exact sat
-  | .equal t₁ t₂ => by
-    expand_realize
-    expand_rewriteSentence struct' at sat
-    have ⟨ satmain, satside ⟩ := sat
-    have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) := by
-      simp only [FirstOrder.Language.Theory.model_iff]
-      intro φ intheory
-      exact satside φ (.inl intheory)
-    have models_t2_flat: M ⊨ flatten_term (toGroundTerm t₂) := by
-      simp only [FirstOrder.Language.Theory.model_iff]
-      intro φ intheory
-      exact satside φ (.inr intheory)
-    have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
-    have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
-    rw [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty', anfModel2Model_model2AnfModel] at satmain
-    exact satmain
-  | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => by
-    expand_realize
-    simp [rewrite_sentence, flatten_sentence] at sat
-    expand_realize at sat
-    let ⟨ satMain, satSide ⟩ := sat
-    have modelsFlat: ∀ i, M ⊨ flatten_term (toGroundTerm (ts i)) := by
-      intro i
-      simp_all only [true_and, FirstOrder.Language.Theory.model_iff]
-      intro φ intheory
-      apply satSide φ i intheory
-    have flateqs := λ i ↦ flattenTerm_sameInterpretationUnderModel (modelsFlat i)
-    have heq: struct'.RelMap (Sum.inl R) = struct.RelMap R := by
-      simp_all only [true_and, FirstOrder.Language.Theory.model_iff, FirstOrder.Language.constantsOn_Relations, struct']
-      rfl
-    conv at satMain =>
-      rhs; enter [i];
-      rw [realize_relabel_empty' struct']
-      rw [asConst']
-      simp
-      rw [←(flateqs i), ←realize_relabel_empty']
-      simp
-    rw [heq, anfModel2Model_model2AnfModel] at satMain
-    simp_all only [FirstOrder.Language.Theory.model_iff]
+    cases sat
+  | .equal t₁ t₂ => (eq_logicalEquivalenceInCorrespondingModel struct t₁ t₂).mp sat
+  | .rel R ts => (rel_logicalEquivalenceInCorrespondingModel struct R ts).mp sat
   | .imp φ₁ φ₂ => by
     expand_realize
     simp [rewrite_sentence, flatten_sentence] at sat
     expand_realize at sat
     have ⟨ satmain, satside ⟩ := sat
-    have iff1': FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ (rewrite_sentence φ₁) := by
-      simp [rewrite_sentence]
-      have ht: (∀ a ∈ (flatten_sentence φ₁).2, M ⊨ a) := by
-        intro a a_1
-        apply satside
-        simp_all only [true_or]
-      simp_all only [implies_true, and_self, and_true, struct']
-      rfl
-    have iff2': FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ (rewrite_sentence φ₂) := by
-      simp [rewrite_sentence]
-      have ht: (∀ a ∈ (flatten_sentence φ₂).2, M ⊨ a) := by
-        intro a a_1
-        apply satside
-        simp_all only [or_true]
-      simp_all only [implies_true, and_self, and_true, struct']
-      rfl
+    obtain ⟨iff1', iff2'⟩ := satImpMainIffSatImp struct' sat
+    expand_realize at iff1'
+    expand_realize at iff2'
     have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
       rw [iff1']
       apply logicalEquivalenceInCorrespondingModel
