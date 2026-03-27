@@ -197,6 +197,13 @@ macro_rules
     rw [asConst'] at $target;
     simp at $target;
   )
+  | `(tactic| expand_rewriteSentence $struct') => `(tactic|
+    simp [rewrite_sentence, flatten_sentence];
+    expand_realize;
+    rw [realize_relabel_empty' $struct'];
+    rw [asConst'];
+    simp;
+  )
 
 lemma anfModel_RelMap {n: ℕ} {R: L.Relations n}: (model2AnfModel struct).RelMap (Sum.inl R) = struct.RelMap R := by
       simp_all only [FirstOrder.Language.constantsOn_Relations, model2AnfModel]
@@ -230,7 +237,6 @@ lemma anfStructureSatisfiesFlattenTerm {γ: L.Anf.Sentence} {t: L.GroundTerm} (h
   M ⊨ γ := by
   let struct' := model2AnfModel struct
   refine (FirstOrder.Language.Theory.model_iff (@flatten_term L t)).mp ?_ γ hγ
-  -- rw [←FirstOrder.Language.Theory.model_iff]
   cases t with
   | var _ => contradiction
   | func t ts =>
@@ -247,53 +253,44 @@ lemma anfStructureSatisfiesFlattenTerm {γ: L.Anf.Sentence} {t: L.GroundTerm} (h
       obtain ⟨i, h⟩ := h
       exact anfStructureSatisfiesFlattenTerm h
 
+lemma anfStructureSatisfiesFlattenTerm' (t: L.GroundTerm):
+  letI := model2AnfModel struct
+  M ⊨ @flatten_term L t := by
+  let struct' := model2AnfModel struct
+  rw [FirstOrder.Language.Theory.model_iff]
+  intro γ hγ
+  exact anfStructureSatisfiesFlattenTerm struct hγ
 
 lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fin 0)) :
     letI := model2AnfModel struct
     M ⊨ rewrite_sentence (.equal t₁ t₂) ↔ M ⊨ (.equal t₁ t₂) :=
 
   let struct' := model2AnfModel struct
-⟨
-  by
-  intro sat
-  have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) := FirstOrder.Language.Theory.Model.mono sat (flatten_sentence_equal_side_left_mem t₁ t₂)
-  have models_t2_flat: M ⊨ flatten_term (toGroundTerm t₂) := FirstOrder.Language.Theory.Model.mono sat (flatten_sentence_equal_side_right_mem t₁ t₂)
+  have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) :=
+    anfStructureSatisfiesFlattenTerm' struct (toGroundTerm t₁)
+  have models_t2_flat: M ⊨ flatten_term (toGroundTerm t₂) :=
+    anfStructureSatisfiesFlattenTerm' struct (toGroundTerm t₂)
   have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
   have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
-  expand_realize
-  dsimp [rewrite_sentence, flatten_sentence] at sat
-  expand_rewriteSentence struct' at sat
-  have ⟨ satmain, satside ⟩ := sat
-  rw [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty', anfModel2Model_model2AnfModel] at satmain
-  exact satmain
-,
   by
-  rw [rewrite_sentence, flatten_sentence]
-  expand_realize
-  intro sat
-  simp [FirstOrder.Language.Theory.model_iff]
-  constructor
-  . expand_realize
-    . simp [asConst', asConst, model2AnfModel]
-      simp only [realize_relabel_empty'] at sat
-      simp_all only
-  . intro γ inflatten
-    cases inflatten with
-    | inl h => exact anfStructureSatisfiesFlattenTerm struct h
-    | inr h => exact anfStructureSatisfiesFlattenTerm struct h
-⟩
-
-lemma modelsRelImpliesModelsFlattenedTerms
-  {n: ℕ} {R: L.Relations n} {ts: Fin n → L.Term (Empty ⊕ Fin 0)}
-  (sat: M ⊨ rewrite_sentence (FirstOrder.Language.BoundedFormula.rel R ts)):
-  ∀ i, M ⊨ flatten_term (toGroundTerm (ts i)) := by
-  intro i
-  simp [rewrite_sentence, flatten_sentence] at sat
-  expand_realize at sat
-  let ⟨ satMain, satSide ⟩ := sat
-  simp_all only [true_and, FirstOrder.Language.Theory.model_iff]
-  intro φ intheory
-  apply satSide φ i intheory
+    expand_realize
+    expand_rewriteSentence struct'
+    simp only [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty']
+    have flatsat: (∀ (γ : L.Anf.Sentence),
+      γ ∈ flatten_term (toGroundTerm t₁) ∨ γ ∈ flatten_term (toGroundTerm t₂) →
+        FirstOrder.Language.BoundedFormula.Realize γ (default: Empty → M) default) := by
+        intro γ hγ
+        simp_all only [FirstOrder.Language.Theory.model_iff, struct']
+        cases hγ with
+        | inl h =>
+          apply models_t1_flat
+          simp_all only
+        | inr h_1 =>
+          apply models_t2_flat
+          simp_all only
+    have flatsat' := λ (γ : L.Anf.Sentence) ↦ Iff.intro (λ _ ↦ trivial) (λ _ ↦ flatsat γ)
+    simp [flatsat']
+    rw [anfModel2Model_model2AnfModel]
 
 lemma modelsRelMainImpliesModelsRel
   {n: ℕ} {R: L.Relations n} {ts: Fin n → L.Term (Empty ⊕ Fin 0)}
@@ -303,7 +300,7 @@ lemma modelsRelMainImpliesModelsRel
   FirstOrder.Language.Structure.RelMap R fun i => FirstOrder.Language.Term.realize (default: Empty ⊕ Fin 0 → M) (ts i) := by
   intro sat
   let struct' := model2AnfModel struct
-  have modelsFlat := modelsRelImpliesModelsFlattenedTerms struct' sat
+  have modelsFlat := λ i ↦ anfStructureSatisfiesFlattenTerm' struct (toGroundTerm (ts i))
   have flateqs := λ i ↦ flattenTerm_sameInterpretationUnderModel (modelsFlat i)
   simp [rewrite_sentence, flatten_sentence] at sat
   expand_realize at sat
