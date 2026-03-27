@@ -88,6 +88,9 @@ def anfModel2Model (struct': L.Anf.Structure M): L.Structure M :=
     RelMap := λ f xs ↦ struct'.RelMap (.inl f) xs
   }
 
+lemma anfModel_RelMap {n: ℕ} {R: L.Relations n}: (model2AnfModel struct).RelMap (Sum.inl R) = struct.RelMap R := by
+      simp_all only [FirstOrder.Language.constantsOn_Relations, model2AnfModel]
+
 def anfModel2Model_model2AnfModel:
   anfModel2Model (model2AnfModel struct) = struct := by
   simp [anfModel2Model]
@@ -101,6 +104,30 @@ def anfModel2Model_model2AnfModel:
     | succ n => simp_all only [model2AnfModel]
   . simp_all only [model2AnfModel]
 
+-- def model2AnfModel_anfModel2Model:
+--   model2AnfModel (anfModel2Model struct') = struct' := by
+--   simp [model2AnfModel]
+--   ext n f xs
+--   . rw [FirstOrder.Language.Structure.funMap]
+--     cases n with
+--     | zero =>
+--       cases f with
+--       | inl val =>
+--         rw [FirstOrder.Language.Structure.funMap]
+--         dsimp
+--         rw [anfModel2Model]
+--       | inr val =>
+--         rw [FirstOrder.Language.Structure.funMap]
+--         conv =>
+--           lhs; dsimp; rw [anfModel2Model]
+
+--         rw [FirstOrder.Language.Structure.funMap]
+--         dsimp
+--     | succ n => simp_all only [anfModel2Model]
+--   . simp_all only [anfModel2Model, FirstOrder.Language.constantsOn]
+--     cases f with
+--     | inl val => simp
+--     | inr val => cases val
 
 def Empty0.{u'} {C : Sort u'}: Empty ⊕ Fin 0 → C
   | .inl val => by contradiction
@@ -205,9 +232,6 @@ macro_rules
     simp;
   )
 
-lemma anfModel_RelMap {n: ℕ} {R: L.Relations n}: (model2AnfModel struct).RelMap (Sum.inl R) = struct.RelMap R := by
-      simp_all only [FirstOrder.Language.constantsOn_Relations, model2AnfModel]
-
 @[simp]
 lemma models_rewrite_sentence_iff
     (γ : L.Sentence) :
@@ -232,6 +256,7 @@ lemma flatten_sentence_equal_side_right_mem
   intro γ contained
   simp_all only [Set.mem_union, or_true]
 
+@[aesop unsafe 50% apply]
 lemma anfStructureSatisfiesFlattenTerm {γ: L.Anf.Sentence} {t: L.GroundTerm} (hγ: γ ∈ @flatten_term L t):
   letI := model2AnfModel struct
   M ⊨ γ := by
@@ -253,6 +278,7 @@ lemma anfStructureSatisfiesFlattenTerm {γ: L.Anf.Sentence} {t: L.GroundTerm} (h
       obtain ⟨i, h⟩ := h
       exact anfStructureSatisfiesFlattenTerm h
 
+@[aesop unsafe 50% apply]
 lemma anfStructureSatisfiesFlattenTerm' (t: L.GroundTerm):
   letI := model2AnfModel struct
   M ⊨ @flatten_term L t := by
@@ -260,6 +286,36 @@ lemma anfStructureSatisfiesFlattenTerm' (t: L.GroundTerm):
   rw [FirstOrder.Language.Theory.model_iff]
   intro γ hγ
   exact anfStructureSatisfiesFlattenTerm struct hγ
+
+lemma anfStructureSatisfiesSideConditions
+  (φ₁ : L.Formula Empty):
+  letI := model2AnfModel struct
+  (∀ γ ∈ (@flatten_sentence L φ₁).2, M ⊨ γ) := by
+    let struct' := model2AnfModel struct
+    intro γ hγ
+    cases φ₁ with
+    | falsum => simp [flatten_sentence] at hγ
+    | equal t₁ t₂ =>
+      simp [flatten_sentence] at hγ
+      cases hγ with
+      | inl h =>
+        apply Anf.anfStructureSatisfiesFlattenTerm
+        · exact h
+      | inr h =>
+        apply Anf.anfStructureSatisfiesFlattenTerm
+        · exact h
+    | rel R ts =>
+      simp [flatten_sentence] at hγ
+      obtain ⟨w, h⟩ := hγ
+      apply Anf.anfStructureSatisfiesFlattenTerm
+      · exact h
+    | imp f₁ f₂ =>
+      simp [flatten_sentence] at hγ
+      cases hγ with
+      | inl h => exact Anf.anfStructureSatisfiesSideConditions f₁ γ h
+      | inr h => exact Anf.anfStructureSatisfiesSideConditions f₂ γ h
+    | all f =>
+      simp [flatten_sentence] at hγ
 
 lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fin 0)) :
     letI := model2AnfModel struct
@@ -308,24 +364,15 @@ lemma rel_logicalEquivalenceInCorrespondingModel {n: ℕ} (R: L.Relations n) (ts
   simp only [implies_true, and_true, anfModel_RelMap struct, anfModel2Model_model2AnfModel]
   expand_realize
 
-lemma satImpMainIffSatImp {φ₁ φ₂ : L.Formula Empty}
-  (sat: M ⊨ rewrite_sentence (φ₁.imp φ₂))
+lemma imp_satMainIffSatFlatten (φ₁ φ₂ : L.Formula Empty)
   :
-  (M ⊨ (flatten_sentence φ₁).1 ↔ M ⊨ (@rewrite_sentence L φ₁))
-  ∧ (M ⊨ (flatten_sentence φ₂).1 ↔ M ⊨ (@rewrite_sentence L φ₂)) := by
-  simp [rewrite_sentence, flatten_sentence] at sat
-  expand_realize at sat
-  have ⟨ satmain, satside ⟩ := sat
-  simp [rewrite_sentence]
-  have ht: (∀ a ∈ (flatten_sentence φ₁).2, M ⊨ a) := by
-    intro a a_1
-    apply satside
-    simp_all only [true_or]
-  have htt: (∀ a ∈ (flatten_sentence φ₂).2, M ⊨ a) := by
-    intro a a_1
-    apply satside
-    simp_all only [or_true]
-  simp_all only [implies_true, and_self]
+  letI := model2AnfModel struct
+  (M ⊨ (@rewrite_sentence L φ₁) ↔ M ⊨ (flatten_sentence φ₁).1)
+  ∧ (M ⊨ (@rewrite_sentence L φ₂) ↔ M ⊨ (flatten_sentence φ₂).1) := by
+  let struct' := model2AnfModel struct
+  have ht1 := anfStructureSatisfiesSideConditions struct φ₁
+  have ht2 := anfStructureSatisfiesSideConditions struct φ₂
+  simp_all only [models_rewrite_sentence_iff, implies_true, and_true, and_self]
 
 lemma all_logicalEquivalenceInCorrespondingModel (φ: L.BoundedFormula Empty 1):
   letI := model2AnfModel struct
@@ -355,24 +402,31 @@ theorem logicalEquivalenceInCorrespondingModel
   | .equal t₁ t₂ => eq_logicalEquivalenceInCorrespondingModel struct t₁ t₂
   | .rel R ts => rel_logicalEquivalenceInCorrespondingModel struct R ts
   | .imp φ₁ φ₂ => by
+    obtain ⟨iff1', iff2'⟩ := imp_satMainIffSatFlatten struct φ₁ φ₂
+    expand_realize at iff1'
+    expand_realize at iff2'
+    have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
+      rw [←iff1']
+      apply logicalEquivalenceInCorrespondingModel
+    have iff2: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₂ := by
+      rw [←iff2']
+      apply logicalEquivalenceInCorrespondingModel
+    expand_realize
+    simp [rewrite_sentence, flatten_sentence]
+    expand_realize
     constructor
     . intro sat
-      obtain ⟨iff1', iff2'⟩ := satImpMainIffSatImp struct' sat
-      expand_realize
-      simp [rewrite_sentence, flatten_sentence] at sat
-      expand_realize at sat
       have ⟨ satmain, satside ⟩ := sat
-      expand_realize at iff1'
-      expand_realize at iff2'
-      have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
-        rw [iff1']
-        apply logicalEquivalenceInCorrespondingModel
-      have iff2: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₂ := by
-        rw [iff2']
-        apply logicalEquivalenceInCorrespondingModel
       rw [iff1, iff2] at satmain
       apply satmain
-    . sorry
+    . intro sat
+      rw [iff1, iff2]
+      have sat': (M ⊨ φ₁ → M ⊨ φ₂) := sat
+      rw [Iff.intro (λ _ ↦ trivial) (λ _ ↦ sat'), true_and]
+      intro γ hγ
+      cases hγ with
+      | inl h => exact anfStructureSatisfiesSideConditions struct φ₁ γ h
+      | inr h => exact anfStructureSatisfiesSideConditions struct φ₂ γ h
   | .all φ => all_logicalEquivalenceInCorrespondingModel struct φ
 
 theorem equisatisfiability
@@ -380,6 +434,19 @@ theorem equisatisfiability
     (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L.Anf.Structure M,
       M ⊨ (rewrite_sentence γ)) ↔
     (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M,
-      M ⊨ γ) := by sorry
+      M ⊨ γ) := by
+  constructor
+  . intro hexists
+    obtain ⟨ M, inhabited, struct', sat ⟩ := hexists
+    let struct := anfModel2Model struct'
+    refine ⟨ M, inhabited, struct, ?_ ⟩
+    have heq: struct' = model2AnfModel struct := sorry
+    rw [heq] at sat
+    exact (logicalEquivalenceInCorrespondingModel struct γ).mp sat
+  . intro hexists
+    obtain ⟨M, inhabited, struct, sat ⟩ := hexists
+    let struct' := model2AnfModel struct
+    refine ⟨ M, inhabited, struct', ?_ ⟩
+    exact (logicalEquivalenceInCorrespondingModel struct γ).mpr sat
 
 end Anf
