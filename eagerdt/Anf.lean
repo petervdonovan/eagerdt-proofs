@@ -288,48 +288,25 @@ lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fi
         | inr h_1 =>
           apply models_t2_flat
           simp_all only
-    have flatsat' := λ (γ : L.Anf.Sentence) ↦ Iff.intro (λ _ ↦ trivial) (λ _ ↦ flatsat γ)
-    simp [flatsat']
+    simp [Iff.intro (λ _ ↦ trivial) (λ _ ↦ flatsat)]
     rw [anfModel2Model_model2AnfModel]
-
-lemma modelsRelMainImpliesModelsRel
-  {n: ℕ} {R: L.Relations n} {ts: Fin n → L.Term (Empty ⊕ Fin 0)}
-  :
-  letI := model2AnfModel struct
-  M ⊨ rewrite_sentence (FirstOrder.Language.BoundedFormula.rel R ts) →
-  FirstOrder.Language.Structure.RelMap R fun i => FirstOrder.Language.Term.realize (default: Empty ⊕ Fin 0 → M) (ts i) := by
-  intro sat
-  let struct' := model2AnfModel struct
-  have modelsFlat := λ i ↦ anfStructureSatisfiesFlattenTerm' struct (toGroundTerm (ts i))
-  have flateqs := λ i ↦ flattenTerm_sameInterpretationUnderModel (modelsFlat i)
-  simp [rewrite_sentence, flatten_sentence] at sat
-  expand_realize at sat
-  let ⟨ satMain, satSide ⟩ := sat
-
-  conv at satMain =>
-    rhs; enter [i];
-    rw [realize_relabel_empty' struct']
-    rw [asConst']
-    simp
-    rw [←(flateqs i), ←realize_relabel_empty']
-    simp
-  rwa [anfModel_RelMap, anfModel2Model_model2AnfModel] at satMain
 
 lemma rel_logicalEquivalenceInCorrespondingModel {n: ℕ} (R: L.Relations n) (ts: Fin _ → L.Term (Empty ⊕ Fin 0)) :
     letI := model2AnfModel struct
-    M ⊨ rewrite_sentence (.rel R ts) ↔ M ⊨ (.rel R ts) := ⟨
-  by
+    M ⊨ rewrite_sentence (.rel R ts) ↔ M ⊨ (.rel R ts) := by
   let struct' := model2AnfModel struct
-  intro sat
-  have modelsRel := modelsRelMainImpliesModelsRel struct sat
+  have modelsFlat := λ i ↦ anfStructureSatisfiesFlattenTerm' struct (toGroundTerm (ts i))
+  have flateqs := λ i ↦ flattenTerm_sameInterpretationUnderModel (modelsFlat i)
+  simp [rewrite_sentence, flatten_sentence]
+  conv =>
+    lhs; lhs; simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize]; rhs; enter [i]; simp [asConst']; rw [←flateqs i, ←realize_relabel_empty]; simp
+  have modelsFlat' := modelsFlat
+  conv at modelsFlat' =>
+    enter[i]; rw [FirstOrder.Language.Theory.model_iff]
+  conv =>
+    lhs; rhs; intro γ i hγ; simp [Iff.intro (λ _ ↦ trivial) (λ _ ↦ modelsFlat' i γ hγ)]
+  simp only [implies_true, and_true, anfModel_RelMap struct, anfModel2Model_model2AnfModel]
   expand_realize
-  simp_all only [FirstOrder.Language.Theory.model_iff]
-  ,
-  by
-  intro sat
-  simp_all only [FirstOrder.Language.Theory.model_iff]
-  sorry
-⟩
 
 lemma satImpMainIffSatImp {φ₁ φ₂ : L.Formula Empty}
   (sat: M ⊨ rewrite_sentence (φ₁.imp φ₂))
