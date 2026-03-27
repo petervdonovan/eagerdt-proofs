@@ -30,17 +30,6 @@ def asConst (t: L.GroundTerm): L.Anf.GroundTerm := (.func ((.inr t): L.Anf.Funct
 def asConst': L.Term (Empty ⊕ Fin 0) → L.Anf.Term (Empty ⊕ Fin 0) :=
   fromGroundTerm ∘ asConst ∘ toGroundTerm
 
--- def embed_term: L.Term α → L.Anf.Term α
---   | .var a => .var a
---   | .func f ts => .func (.inl f) (λ i ↦ embed_term (ts i))
-
--- def embed_formula {l: ℕ}: L.BoundedFormula α l → L.Anf.BoundedFormula α l
---   | .falsum => .falsum
---   | .equal t₁ t₂ => .equal (embed_term t₁) (embed_term t₂)
---   | .rel R ts => .rel (.inl R) (embed_term ∘ ts)
---   | .imp φ₁ φ₂ => .imp (embed_formula φ₁) (embed_formula φ₂)
---   | .all φ' => .all (embed_formula φ')
-
 def canonicalEmbedding : L →ᴸ L.Anf := {
   onFunction := λ _ f ↦ .inl f
   onRelation := λ _ R ↦ .inl R
@@ -80,17 +69,14 @@ def model2AnfModel: L.Anf.Structure M :=
   {
     funMap := λ {n} f xs ↦ match n with
         | .zero =>
-          -- simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
           match f with
           | .inl f => struct.funMap f xs
           | .inr f => f.realize default
         | .succ n =>
-          -- simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
           match f with
           | .inl f => struct.funMap f xs
           | .inr f => by contradiction
     RelMap := λ f xs ↦
-      -- simp [FirstOrder.Language.Anf, FirstOrder.Language.withConstants, FirstOrder.Language.sum] at f
       match f with
       | .inl f => struct.RelMap f xs
       | .inr f => by contradiction
@@ -239,11 +225,36 @@ lemma flatten_sentence_equal_side_right_mem
   intro γ contained
   simp_all only [Set.mem_union, or_true]
 
+lemma anfStructureSatisfiesFlattenTerm {γ: L.Anf.Sentence} {t: L.GroundTerm} (hγ: γ ∈ @flatten_term L t):
+  letI := model2AnfModel struct
+  M ⊨ γ := by
+  let struct' := model2AnfModel struct
+  refine (FirstOrder.Language.Theory.model_iff (@flatten_term L t)).mp ?_ γ hγ
+  -- rw [←FirstOrder.Language.Theory.model_iff]
+  cases t with
+  | var _ => contradiction
+  | func t ts =>
+    rw [flatten_term, FirstOrder.Language.Theory.model_iff]
+    intro γ hγ
+    cases hγ with
+    | inl h => cases h with
+      | refl =>
+        simp only [asConst, fromGroundTerm, model2AnfModel]
+        expand_realize
+        aesop
+    | inr h =>
+      simp_all only [Set.mem_iUnion]
+      obtain ⟨i, h⟩ := h
+      exact anfStructureSatisfiesFlattenTerm h
+
+
 lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fin 0)) :
     letI := model2AnfModel struct
-    M ⊨ rewrite_sentence (.equal t₁ t₂) ↔ M ⊨ (.equal t₁ t₂) := ⟨
-  by
+    M ⊨ rewrite_sentence (.equal t₁ t₂) ↔ M ⊨ (.equal t₁ t₂) :=
+
   let struct' := model2AnfModel struct
+⟨
+  by
   intro sat
   have models_t1_flat: M ⊨ flatten_term (toGroundTerm t₁) := FirstOrder.Language.Theory.Model.mono sat (flatten_sentence_equal_side_left_mem t₁ t₂)
   have models_t2_flat: M ⊨ flatten_term (toGroundTerm t₂) := FirstOrder.Language.Theory.Model.mono sat (flatten_sentence_equal_side_right_mem t₁ t₂)
@@ -255,8 +266,21 @@ lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fi
   have ⟨ satmain, satside ⟩ := sat
   rw [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty', anfModel2Model_model2AnfModel] at satmain
   exact satmain
-  ,
-  sorry
+,
+  by
+  rw [rewrite_sentence, flatten_sentence]
+  expand_realize
+  intro sat
+  simp [FirstOrder.Language.Theory.model_iff]
+  constructor
+  . expand_realize
+    . simp [asConst', asConst, model2AnfModel]
+      simp only [realize_relabel_empty'] at sat
+      simp_all only
+  . intro γ inflatten
+    cases inflatten with
+    | inl h => exact anfStructureSatisfiesFlattenTerm struct h
+    | inr h => exact anfStructureSatisfiesFlattenTerm struct h
 ⟩
 
 lemma modelsRelImpliesModelsFlattenedTerms
@@ -304,6 +328,9 @@ lemma rel_logicalEquivalenceInCorrespondingModel {n: ℕ} (R: L.Relations n) (ts
   expand_realize
   simp_all only [FirstOrder.Language.Theory.model_iff]
   ,
+  by
+  intro sat
+  simp_all only [FirstOrder.Language.Theory.model_iff]
   sorry
 ⟩
 
@@ -341,11 +368,11 @@ theorem logicalEquivalenceInCorrespondingModel
   | .equal t₁ t₂ => (eq_logicalEquivalenceInCorrespondingModel struct t₁ t₂).mp sat
   | .rel R ts => (rel_logicalEquivalenceInCorrespondingModel struct R ts).mp sat
   | .imp φ₁ φ₂ => by
+    obtain ⟨iff1', iff2'⟩ := satImpMainIffSatImp struct' sat
     expand_realize
     simp [rewrite_sentence, flatten_sentence] at sat
     expand_realize at sat
     have ⟨ satmain, satside ⟩ := sat
-    obtain ⟨iff1', iff2'⟩ := satImpMainIffSatImp struct' sat
     expand_realize at iff1'
     expand_realize at iff2'
     have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
@@ -365,12 +392,13 @@ theorem logicalEquivalenceInCorrespondingModel
     simp_all only [FirstOrder.Language.LHom.onBoundedFormula, Nat.reduceAdd,
       FirstOrder.Language.Theory.model_singleton_iff, struct']
 ,
-  match γ with
-  | .falsum => by
-    apply False.elim
-  | .equal t₁ t₂ => by
-    sorry
-  | @FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts => sorry
+  by
+  let struct' := model2AnfModel struct
+  intro sat
+  exact match γ with
+  | .falsum => sat.elim
+  | .equal t₁ t₂ => (eq_logicalEquivalenceInCorrespondingModel struct t₁ t₂).mpr sat
+  | .rel R ts => (rel_logicalEquivalenceInCorrespondingModel struct R ts).mpr sat
   | .imp φ₁ φ₂ => sorry
   | .all φ =>
     have heq: rewrite_sentence γ = {canonicalEmbedding.onBoundedFormula γ} := sorry
