@@ -327,57 +327,53 @@ lemma satImpMainIffSatImp {φ₁ φ₂ : L.Formula Empty}
     simp_all only [or_true]
   simp_all only [implies_true, and_self]
 
+lemma all_logicalEquivalenceInCorrespondingModel (φ: L.BoundedFormula Empty 1):
+  letI := model2AnfModel struct
+  M ⊨ rewrite_sentence (.all φ) ↔ M ⊨ (.all φ) := by
+  let struct' := model2AnfModel struct
+  have heq: rewrite_sentence φ.all = {canonicalEmbedding.onBoundedFormula φ.all} := by
+      simp [rewrite_sentence, flatten_sentence]
+  rw [heq]
+  simp only [FirstOrder.Language.LHom.onBoundedFormula, Nat.reduceAdd,
+    FirstOrder.Language.Theory.model_singleton_iff]
+  rw [←anfModel2Model_model2AnfModel struct]
+  rw [←Reduct.same_carrier_satisfiability canonicalEmbedding φ.all M]
+  rw [anfModel2Model_model2AnfModel]
+  rfl
+
 theorem logicalEquivalenceInCorrespondingModel
   (γ: L.Sentence):
     letI := model2AnfModel struct
-    M ⊨ rewrite_sentence γ ↔ M ⊨ γ := ⟨
-  by
+    M ⊨ rewrite_sentence γ ↔ M ⊨ γ :=
   let struct' := model2AnfModel struct
-  intro sat
-  exact match γ with
+  match γ with
   | .falsum => by
     expand_realize
-    simp [rewrite_sentence, flatten_sentence] at sat
+    simp only [models_rewrite_sentence_iff, iff_false, not_and, not_forall, flatten_sentence]
+    intro sat
     cases sat
-  | .equal t₁ t₂ => (eq_logicalEquivalenceInCorrespondingModel struct t₁ t₂).mp sat
-  | .rel R ts => (rel_logicalEquivalenceInCorrespondingModel struct R ts).mp sat
+  | .equal t₁ t₂ => eq_logicalEquivalenceInCorrespondingModel struct t₁ t₂
+  | .rel R ts => rel_logicalEquivalenceInCorrespondingModel struct R ts
   | .imp φ₁ φ₂ => by
-    obtain ⟨iff1', iff2'⟩ := satImpMainIffSatImp struct' sat
-    expand_realize
-    simp [rewrite_sentence, flatten_sentence] at sat
-    expand_realize at sat
-    have ⟨ satmain, satside ⟩ := sat
-    expand_realize at iff1'
-    expand_realize at iff2'
-    have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
-      rw [iff1']
-      apply logicalEquivalenceInCorrespondingModel
-    have iff2: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₂ := by
-      rw [iff2']
-      apply logicalEquivalenceInCorrespondingModel
-    rw [iff1, iff2] at satmain
-    apply satmain
-  | .all φ => by
-    have heq: rewrite_sentence φ.all = {canonicalEmbedding.onBoundedFormula φ.all} := by
-      simp [rewrite_sentence, flatten_sentence]
-    rw [heq] at sat
-    rw [←anfModel2Model_model2AnfModel struct]
-    rw [←Reduct.same_carrier_satisfiability canonicalEmbedding φ.all M]
-    simp_all only [FirstOrder.Language.LHom.onBoundedFormula, Nat.reduceAdd,
-      FirstOrder.Language.Theory.model_singleton_iff, struct']
-,
-  by
-  let struct' := model2AnfModel struct
-  intro sat
-  exact match γ with
-  | .falsum => sat.elim
-  | .equal t₁ t₂ => (eq_logicalEquivalenceInCorrespondingModel struct t₁ t₂).mpr sat
-  | .rel R ts => (rel_logicalEquivalenceInCorrespondingModel struct R ts).mpr sat
-  | .imp φ₁ φ₂ => sorry
-  | .all φ =>
-    have heq: rewrite_sentence γ = {canonicalEmbedding.onBoundedFormula γ} := sorry
-    sorry
-  ⟩
+    constructor
+    . intro sat
+      obtain ⟨iff1', iff2'⟩ := satImpMainIffSatImp struct' sat
+      expand_realize
+      simp [rewrite_sentence, flatten_sentence] at sat
+      expand_realize at sat
+      have ⟨ satmain, satside ⟩ := sat
+      expand_realize at iff1'
+      expand_realize at iff2'
+      have iff1: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₁).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₁ := by
+        rw [iff1']
+        apply logicalEquivalenceInCorrespondingModel
+      have iff2: FirstOrder.Language.BoundedFormula.Realize (flatten_sentence φ₂).1 (@default (Empty → M) Unique.instInhabited) (@default _ Unique.instInhabited) ↔ M ⊨ φ₂ := by
+        rw [iff2']
+        apply logicalEquivalenceInCorrespondingModel
+      rw [iff1, iff2] at satmain
+      apply satmain
+    . sorry
+  | .all φ => all_logicalEquivalenceInCorrespondingModel struct φ
 
 theorem equisatisfiability
   (γ: L.Sentence):
