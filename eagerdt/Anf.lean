@@ -219,14 +219,15 @@ theorem flattenTerm_sameInterpretationUnderModel
 syntax "expand_rewriteSentence" ("at" Lean.Parser.Tactic.locationHyp)? : tactic
 macro_rules
   | `(tactic| expand_rewriteSentence at $target) => `(tactic|
-    rw [rewrite_sentence, flatten_sentence] at $target;
-    dsimp at $target;
-    rw [@FirstOrder.Language.Theory.model_insert_iff] at $target;
+    (try rw [rewrite_sentence] at $target);
+    (try rw [flatten_sentence] at $target);
+    (try dsimp at $target);
+    (try rw [@FirstOrder.Language.Theory.model_insert_iff] at $target);
     (try rw [@FirstOrder.Language.Theory.model_union_iff] at $target);
-    rw [asConst'] at $target;
-    dsimp at $target;
-    expand_realize at $target;
-    simp at $target;
+    (try rw [asConst'] at $target);
+    (try dsimp at $target);
+    (try expand_realize at $target);
+    (try simp at $target);
   )
   | `(tactic| expand_rewriteSentence) => `(tactic|
     expand_rewriteSentence at ⊢
@@ -286,6 +287,39 @@ lemma anfStructureSatisfiesFlattenTerm' (t: L.GroundTerm):
   rw [FirstOrder.Language.Theory.model_iff]
   intro γ hγ
   exact anfStructureSatisfiesFlattenTerm struct hγ
+
+lemma anfStructureSatisfiesFlattenSentenceSide (γ: L.Sentence):
+  letI := model2AnfModel struct
+  M ⊨ (@flatten_sentence L γ).2 := by
+  cases γ with
+  | falsum =>
+    expand_rewriteSentence
+  | equal t₁ t₂ =>
+    rw [flatten_sentence]
+    expand_realize
+    rw [@FirstOrder.Language.Theory.model_union_iff]
+    simp_all only [FirstOrder.Language.Theory.model_iff]
+    apply And.intro
+    · intro φ a
+      exact Anf.anfStructureSatisfiesFlattenTerm struct a
+    · intro φ a
+      exact Anf.anfStructureSatisfiesFlattenTerm struct a
+  | rel R ts =>
+    rw [flatten_sentence]
+    expand_realize
+    simp_all only [FirstOrder.Language.Theory.model_iff, Set.mem_iUnion, forall_exists_index]
+    intro φ x h
+    apply Anf.anfStructureSatisfiesFlattenTerm
+    · exact h
+  | imp f₁ f₂ =>
+    rw [flatten_sentence]
+    dsimp
+    rw [@FirstOrder.Language.Theory.model_union_iff]
+    constructor
+    . apply anfStructureSatisfiesFlattenSentenceSide
+    . apply anfStructureSatisfiesFlattenSentenceSide
+  | all f =>
+    expand_rewriteSentence
 
 lemma anfStructureSatisfiesSideConditions
   (φ₁ : L.Formula Empty):
@@ -462,6 +496,34 @@ lemma flatsat_termeq_model2AnfModel_anfModel2Model
   have flateq := flattenTerm_sameInterpretationUnderModel models_t_flat
   rw [←flateq, ←same, anfModel2Model_model2AnfModel]
 
+lemma flatsat_equisat_model2AnfModel_anfModel2Model
+  {γ: L.Sentence}
+  {struct'1: L.Anf.Structure M}
+  (flatsat1: @FirstOrder.Language.Theory.Model L.Anf M struct'1 (flatten_sentence γ).2)
+:
+  @FirstOrder.Language.Sentence.Realize L.Anf M
+    struct'1 (flatten_sentence γ).1 ↔
+  @FirstOrder.Language.Sentence.Realize L.Anf M
+    (model2AnfModel (anfModel2Model struct'1)) (flatten_sentence γ).1 := by
+  let struct'2 := (model2AnfModel (anfModel2Model struct'1))
+  cases γ with
+  | falsum =>
+    expand_realize
+    rw [flatten_sentence]
+    simp
+    simp_all only [FirstOrder.Language.Theory.model_iff]
+    rfl
+  | equal t₁ t₂ =>
+    rw [flatten_sentence, @FirstOrder.Language.Theory.model_union_iff] at flatsat1
+    have same1 := flatsat_termeq_model2AnfModel_anfModel2Model struct'1 flatsat1.1
+    have same2 := flatsat_termeq_model2AnfModel_anfModel2Model struct'1 flatsat1.2
+    rw [flatten_sentence, asConst']
+    simp
+    expand_rewriteSentence
+    rw [same1, same2]
+  | rel R ts => sorry
+  | imp f₁ f₂ => sorry
+  | all f => sorry
 
 
 def model2AnfModel_anfModel2Model
@@ -472,26 +534,24 @@ def model2AnfModel_anfModel2Model
   @FirstOrder.Language.Theory.Model L.Anf M
     (model2AnfModel (anfModel2Model struct')) (rewrite_sentence γ) := by
   intro sat
+  have sidesat: @FirstOrder.Language.Theory.Model L.Anf M struct' (flatten_sentence γ).2 := by
+    simp_all
+  have mainsat: @FirstOrder.Language.Sentence.Realize L.Anf M struct' (flatten_sentence γ).1 := by
+    simp_all
   cases γ with
   | falsum =>
     simp [rewrite_sentence, flatten_sentence] at sat
     expand_realize at sat
   | equal t₁ t₂ =>
-    obtain ⟨ flatsat1, flatsat2 ⟩ := equal_satImpliesFlattenTerm struct' t₁ t₂ sat
-    have same1 := flatsat_termeq_model2AnfModel_anfModel2Model struct' flatsat1
-    have same2 := flatsat_termeq_model2AnfModel_anfModel2Model struct' flatsat2
-    expand_rewriteSentence at sat
-    expand_rewriteSentence
-    rw [←same1, ←same2]
-    refine ⟨ sat.1, ?_, ?_ ⟩
-    . intro φ_1 a
-      simp_all only [FirstOrder.Language.Theory.model_iff, implies_true]
-      apply Anf.anfStructureSatisfiesFlattenTerm
-      · exact a
-    . intro φ_1 a
-      simp_all only [FirstOrder.Language.Theory.model_iff, implies_true]
-      apply Anf.anfStructureSatisfiesFlattenTerm
-      · exact a
+    rw [rewrite_sentence]
+    simp
+    have main := (flatsat_equisat_model2AnfModel_anfModel2Model sidesat).mp mainsat
+    refine ⟨ main, ?_⟩
+    intro γ hγ
+    rw [flatten_sentence] at hγ
+    cases hγ with
+    | inl h => exact Anf.anfStructureSatisfiesFlattenTerm (anfModel2Model struct') h
+    | inr h => exact Anf.anfStructureSatisfiesFlattenTerm (anfModel2Model struct') h
   | rel R ts =>
     have flatsat := rel_satImpliesFlattenTerm struct' sat
     have same := λ i ↦ flatsat_termeq_model2AnfModel_anfModel2Model struct' (flatsat i)
@@ -505,7 +565,28 @@ def model2AnfModel_anfModel2Model
     · intro φ_1 x h
       apply Anf.anfStructureSatisfiesFlattenTerm
       · exact h
-  | imp f₁ f₂ => sorry
+  | imp f₁ f₂ =>
+    expand_rewriteSentence at sidesat
+    obtain ⟨ flatsat1, flatsat2 ⟩ := sidesat
+    rw [←FirstOrder.Language.Theory.model_iff] at flatsat1
+    rw [←FirstOrder.Language.Theory.model_iff] at flatsat2
+    have equisat1 := flatsat_equisat_model2AnfModel_anfModel2Model flatsat1
+    have equisat2 := flatsat_equisat_model2AnfModel_anfModel2Model flatsat2
+    expand_rewriteSentence
+    expand_rewriteSentence at equisat1
+    expand_rewriteSentence at equisat2
+    rw [←equisat1, ←equisat2]
+    refine ⟨ ?_, ?_, ?_ ⟩
+    . intro h
+      expand_realize at mainsat
+      expand_rewriteSentence at mainsat
+      exact mainsat h
+    . intro γ hγ
+      have sidesat := anfStructureSatisfiesFlattenSentenceSide (anfModel2Model struct') f₁
+      simp_all only [FirstOrder.Language.Theory.model_iff]
+    . intro γ hγ
+      have sidesat := anfStructureSatisfiesFlattenSentenceSide (anfModel2Model struct') f₂
+      simp_all only [FirstOrder.Language.Theory.model_iff]
   | all f =>
     rw [all_logicalEquivalenceInCorrespondingModel]
     simp [rewrite_sentence, flatten_sentence] at sat
