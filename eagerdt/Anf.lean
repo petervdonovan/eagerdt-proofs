@@ -438,6 +438,22 @@ lemma equal_satImpliesFlattenTerm (t₁ t₂: L.Term (Empty ⊕ Fin 0)):
   let sat := sat.2
   simp_all only [FirstOrder.Language.Theory.model_iff, true_or, implies_true, or_true, and_self]
 
+lemma flatsat_termeq_model2AnfModel_anfModel2Model
+  {t: L.GroundTerm}
+:
+  @FirstOrder.Language.Theory.Model L.Anf M
+    struct' (flatten_term t) →
+  @FirstOrder.Language.Term.realize L.Anf M struct' _ default (asConst t) =
+  @FirstOrder.Language.Term.realize L.Anf M (model2AnfModel (anfModel2Model (struct'))) _ default (asConst t) := by
+  intro flatsat
+  have same := flattenTerm_sameInterpretationUnderModel flatsat
+  have models_t_flat: @FirstOrder.Language.Theory.Model L.Anf M (model2AnfModel (anfModel2Model struct')) (flatten_term t) :=
+      anfStructureSatisfiesFlattenTerm' (anfModel2Model struct') t
+  have flateq := flattenTerm_sameInterpretationUnderModel models_t_flat
+  rw [←flateq, ←same, anfModel2Model_model2AnfModel]
+
+
+
 def model2AnfModel_anfModel2Model
   (γ: L.Sentence)
 :
@@ -452,8 +468,14 @@ def model2AnfModel_anfModel2Model
     expand_realize at sat
   | equal t₁ t₂ =>
     obtain ⟨ flatsat1, flatsat2 ⟩ := equal_satImpliesFlattenTerm struct' t₁ t₂ sat
-    have same1 := flattenTerm_sameInterpretationUnderModel flatsat1
-    have same2 := flattenTerm_sameInterpretationUnderModel flatsat2
+    have same1 := flatsat_termeq_model2AnfModel_anfModel2Model struct' flatsat1
+    have same2 := flatsat_termeq_model2AnfModel_anfModel2Model struct' flatsat2
+    rw [rewrite_sentence, flatten_sentence] at sat
+    dsimp at sat
+    rw [@FirstOrder.Language.Theory.model_insert_iff, @FirstOrder.Language.Theory.model_union_iff, asConst'] at sat
+    dsimp at sat
+    expand_realize at sat
+    simp at sat
     rw [rewrite_sentence, flatten_sentence]
     dsimp
     rw [@FirstOrder.Language.Theory.model_insert_iff, @FirstOrder.Language.Theory.model_union_iff]
@@ -461,27 +483,16 @@ def model2AnfModel_anfModel2Model
     dsimp
     expand_realize
     simp
-    rw [rewrite_sentence, flatten_sentence] at sat
-    dsimp at sat
-    rw [@FirstOrder.Language.Theory.model_insert_iff, @FirstOrder.Language.Theory.model_union_iff] at sat
-    rw [asConst'] at sat
-    dsimp at sat
-    expand_realize at sat
-    simp at sat
-    rw [←same1, ←same2] at sat
-    have models_t1_flat: @FirstOrder.Language.Theory.Model L.Anf M (model2AnfModel (anfModel2Model struct')) (flatten_term (toGroundTerm t₁)) :=
-      anfStructureSatisfiesFlattenTerm' (anfModel2Model struct') (toGroundTerm t₁)
-    have models_t2_flat: @FirstOrder.Language.Theory.Model L.Anf M (model2AnfModel (anfModel2Model struct')) (flatten_term (toGroundTerm t₂)) :=
-      anfStructureSatisfiesFlattenTerm' (anfModel2Model struct') (toGroundTerm t₂)
-    have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
-    have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
-    rw [←flateq1, ←flateq2]
-    simp only [anfModel2Model_model2AnfModel]
+    rw [←same1, ←same2]
     refine ⟨ sat.1, ?_, ?_ ⟩
     . intro φ_1 a
       simp_all only [FirstOrder.Language.Theory.model_iff, implies_true]
+      apply Anf.anfStructureSatisfiesFlattenTerm
+      · exact a
     . intro φ_1 a
       simp_all only [FirstOrder.Language.Theory.model_iff, implies_true]
+      apply Anf.anfStructureSatisfiesFlattenTerm
+      · exact a
   | rel R ts => sorry
   | imp f₁ f₂ => sorry
   | all f => sorry
