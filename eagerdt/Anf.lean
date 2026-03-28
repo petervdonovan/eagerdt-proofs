@@ -18,6 +18,25 @@ variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
 variable (Γ : L.Theory)
 
+def Empty0.{u'} {C : Sort u'}: Empty ⊕ Fin 0 → C
+  | .inl val => by contradiction
+  | .inr val => by cases val with
+    | mk val isLt => contradiction
+
+@[simp]
+lemma Empty0Vars: @Sum.elim Empty (Fin 0) M default default = default := by
+  unfold Sum.elim
+  funext nope
+  exact Empty0 nope
+
+syntax (name := expand_realize) "expand_realize" ("at" Lean.Parser.Tactic.locationHyp)? : tactic
+
+macro_rules
+  | `(tactic| expand_realize) =>
+      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize]; try simp only [Empty0Vars])
+  | `(tactic| expand_realize at $target) =>
+      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize] at $target; try simp only [Empty0Vars] at $target)
+
 def toGroundTerm (t: L.Term (Empty ⊕ Fin 0)): L.GroundTerm := t.relabel (λ α ↦ (by cases α with
   | inl val => exact val
   | inr val => cases val with
@@ -91,7 +110,7 @@ def anfModel2Model (struct': L.Anf.Structure M): L.Structure M :=
 lemma anfModel_RelMap {n: ℕ} {R: L.Relations n}: (model2AnfModel struct).RelMap (Sum.inl R) = struct.RelMap R := by
       simp_all only [FirstOrder.Language.constantsOn_Relations, model2AnfModel]
 
-def anfModel2Model_model2AnfModel:
+lemma anfModel2Model_model2AnfModel:
   anfModel2Model (model2AnfModel struct) = struct := by
   simp [anfModel2Model]
   ext n f xs
@@ -129,24 +148,6 @@ def anfModel2Model_model2AnfModel:
 --     | inl val => simp
 --     | inr val => cases val
 
-def Empty0.{u'} {C : Sort u'}: Empty ⊕ Fin 0 → C
-  | .inl val => by contradiction
-  | .inr val => by cases val with
-    | mk val isLt => contradiction
-
-@[simp]
-lemma Empty0Vars: @Sum.elim Empty (Fin 0) M default default = default := by
-  unfold Sum.elim
-  funext nope
-  exact Empty0 nope
-
-syntax (name := expand_realize) "expand_realize" ("at" Lean.Parser.Tactic.locationHyp)? : tactic
-
-macro_rules
-  | `(tactic| expand_realize) =>
-      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize]; try simp only [Empty0Vars])
-  | `(tactic| expand_realize at $target) =>
-      `(tactic| simp only [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize, FirstOrder.Language.BoundedFormula.Realize, FirstOrder.Language.Term.realize] at $target; try simp only [Empty0Vars] at $target)
 @[simp]
 lemma realize_relabel_empty
   (struct : L.Structure M)
@@ -429,6 +430,62 @@ theorem logicalEquivalenceInCorrespondingModel
       | inr h => exact anfStructureSatisfiesSideConditions struct φ₂ γ h
   | .all φ => all_logicalEquivalenceInCorrespondingModel struct φ
 
+lemma equal_satImpliesFlattenTerm (t₁ t₂: L.Term (Empty ⊕ Fin 0)):
+  M ⊨ rewrite_sentence (FirstOrder.Language.BoundedFormula.equal t₁ t₂) → (M ⊨ flatten_term (toGroundTerm t₁) ∧ M ⊨ flatten_term (toGroundTerm t₂)) := by
+  intro sat
+  rw [rewrite_sentence, flatten_sentence] at sat
+  simp at sat
+  let sat := sat.2
+  simp_all only [FirstOrder.Language.Theory.model_iff, true_or, implies_true, or_true, and_self]
+
+def model2AnfModel_anfModel2Model
+  (γ: L.Sentence)
+:
+  @FirstOrder.Language.Theory.Model L.Anf M
+    struct' (rewrite_sentence γ) →
+  @FirstOrder.Language.Theory.Model L.Anf M
+    (model2AnfModel (anfModel2Model struct')) (rewrite_sentence γ) := by
+  intro sat
+  cases γ with
+  | falsum =>
+    simp [rewrite_sentence, flatten_sentence] at sat
+    expand_realize at sat
+  | equal t₁ t₂ =>
+    obtain ⟨ flatsat1, flatsat2 ⟩ := equal_satImpliesFlattenTerm struct' t₁ t₂ sat
+    have same1 := flattenTerm_sameInterpretationUnderModel flatsat1
+    have same2 := flattenTerm_sameInterpretationUnderModel flatsat2
+    rw [rewrite_sentence, flatten_sentence]
+    dsimp
+    rw [@FirstOrder.Language.Theory.model_insert_iff, @FirstOrder.Language.Theory.model_union_iff]
+    rw [asConst']
+    dsimp
+    expand_realize
+    simp
+    rw [rewrite_sentence, flatten_sentence] at sat
+    dsimp at sat
+    rw [@FirstOrder.Language.Theory.model_insert_iff, @FirstOrder.Language.Theory.model_union_iff] at sat
+    rw [asConst'] at sat
+    dsimp at sat
+    expand_realize at sat
+    simp at sat
+    rw [←same1, ←same2] at sat
+    have models_t1_flat: @FirstOrder.Language.Theory.Model L.Anf M (model2AnfModel (anfModel2Model struct')) (flatten_term (toGroundTerm t₁)) :=
+      anfStructureSatisfiesFlattenTerm' (anfModel2Model struct') (toGroundTerm t₁)
+    have models_t2_flat: @FirstOrder.Language.Theory.Model L.Anf M (model2AnfModel (anfModel2Model struct')) (flatten_term (toGroundTerm t₂)) :=
+      anfStructureSatisfiesFlattenTerm' (anfModel2Model struct') (toGroundTerm t₂)
+    have flateq1 := flattenTerm_sameInterpretationUnderModel models_t1_flat
+    have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
+    rw [←flateq1, ←flateq2]
+    simp only [anfModel2Model_model2AnfModel]
+    refine ⟨ sat.1, ?_, ?_ ⟩
+    . intro φ_1 a
+      simp_all only [FirstOrder.Language.Theory.model_iff, implies_true]
+    . intro φ_1 a
+      simp_all only [FirstOrder.Language.Theory.model_iff, implies_true]
+  | rel R ts => sorry
+  | imp f₁ f₂ => sorry
+  | all f => sorry
+
 theorem equisatisfiability
   (γ: L.Sentence):
     (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L.Anf.Structure M,
@@ -440,9 +497,8 @@ theorem equisatisfiability
     obtain ⟨ M, inhabited, struct', sat ⟩ := hexists
     let struct := anfModel2Model struct'
     refine ⟨ M, inhabited, struct, ?_ ⟩
-    have heq: struct' = model2AnfModel struct := sorry
-    rw [heq] at sat
-    exact (logicalEquivalenceInCorrespondingModel struct γ).mp sat
+    have sat' := model2AnfModel_anfModel2Model struct' γ sat
+    exact (logicalEquivalenceInCorrespondingModel struct γ).mp sat'
   . intro hexists
     obtain ⟨M, inhabited, struct, sat ⟩ := hexists
     let struct' := model2AnfModel struct
