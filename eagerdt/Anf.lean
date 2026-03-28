@@ -216,21 +216,20 @@ theorem flattenTerm_sameInterpretationUnderModel
     aesop
   | .var _ => by contradiction
 
-syntax "expand_rewriteSentence" term ("at" Lean.Parser.Tactic.locationHyp)? : tactic
+syntax "expand_rewriteSentence" ("at" Lean.Parser.Tactic.locationHyp)? : tactic
 macro_rules
-  | `(tactic| expand_rewriteSentence $struct' at $target) => `(tactic|
-    simp [rewrite_sentence, flatten_sentence] at $target;
-    expand_realize at $target;
-    rw [realize_relabel_empty' $struct'] at $target;
+  | `(tactic| expand_rewriteSentence at $target) => `(tactic|
+    rw [rewrite_sentence, flatten_sentence] at $target;
+    dsimp at $target;
+    rw [@FirstOrder.Language.Theory.model_insert_iff] at $target;
+    (try rw [@FirstOrder.Language.Theory.model_union_iff] at $target);
     rw [asConst'] at $target;
+    dsimp at $target;
+    expand_realize at $target;
     simp at $target;
   )
-  | `(tactic| expand_rewriteSentence $struct') => `(tactic|
-    simp [rewrite_sentence, flatten_sentence];
-    expand_realize;
-    rw [realize_relabel_empty' $struct'];
-    rw [asConst'];
-    simp;
+  | `(tactic| expand_rewriteSentence) => `(tactic|
+    expand_rewriteSentence at ⊢
   )
 
 @[simp]
@@ -331,7 +330,7 @@ lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fi
   have flateq2 := flattenTerm_sameInterpretationUnderModel models_t2_flat
   by
     expand_realize
-    expand_rewriteSentence struct'
+    expand_rewriteSentence
     simp only [←flateq1, ←flateq2, ←realize_relabel_empty', ←realize_relabel_empty']
     have flatsat: (∀ (γ : L.Anf.Sentence),
       γ ∈ flatten_term (toGroundTerm t₁) ∨ γ ∈ flatten_term (toGroundTerm t₂) →
@@ -345,8 +344,9 @@ lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fi
         | inr h_1 =>
           apply models_t2_flat
           simp_all only
-    simp [Iff.intro (λ _ ↦ trivial) (λ _ ↦ flatsat)]
+    -- simp [Iff.intro (λ _ ↦ trivial) (λ _ ↦ flatsat)]
     rw [anfModel2Model_model2AnfModel]
+    simp_all only [FirstOrder.Language.Theory.model_iff, implies_true, and_self, and_true, struct']
 
 lemma rel_logicalEquivalenceInCorrespondingModel {n: ℕ} (R: L.Relations n) (ts: Fin _ → L.Term (Empty ⊕ Fin 0)) :
     letI := model2AnfModel struct
@@ -438,6 +438,16 @@ lemma equal_satImpliesFlattenTerm (t₁ t₂: L.Term (Empty ⊕ Fin 0)):
   let sat := sat.2
   simp_all only [FirstOrder.Language.Theory.model_iff, true_or, implies_true, or_true, and_self]
 
+lemma rel_satImpliesFlattenTerm {l: ℕ} {R : L.Relations l} {ts: Fin l → L.Term (Empty ⊕ Fin 0)}:
+  M ⊨ rewrite_sentence (@FirstOrder.Language.BoundedFormula.rel _ _ _ l R ts) → ∀ i, M ⊨ flatten_term (toGroundTerm (ts i)) := by
+  intro sat
+  rw [rewrite_sentence, flatten_sentence] at sat
+  simp at sat
+  simp_all only [FirstOrder.Language.Theory.model_iff]
+  intro i φ hφ
+  exact sat.2 φ i hφ
+
+
 lemma flatsat_termeq_model2AnfModel_anfModel2Model
   {t: L.GroundTerm}
 :
@@ -470,19 +480,8 @@ def model2AnfModel_anfModel2Model
     obtain ⟨ flatsat1, flatsat2 ⟩ := equal_satImpliesFlattenTerm struct' t₁ t₂ sat
     have same1 := flatsat_termeq_model2AnfModel_anfModel2Model struct' flatsat1
     have same2 := flatsat_termeq_model2AnfModel_anfModel2Model struct' flatsat2
-    rw [rewrite_sentence, flatten_sentence] at sat
-    dsimp at sat
-    rw [@FirstOrder.Language.Theory.model_insert_iff, @FirstOrder.Language.Theory.model_union_iff, asConst'] at sat
-    dsimp at sat
-    expand_realize at sat
-    simp at sat
-    rw [rewrite_sentence, flatten_sentence]
-    dsimp
-    rw [@FirstOrder.Language.Theory.model_insert_iff, @FirstOrder.Language.Theory.model_union_iff]
-    rw [asConst']
-    dsimp
-    expand_realize
-    simp
+    expand_rewriteSentence at sat
+    expand_rewriteSentence
     rw [←same1, ←same2]
     refine ⟨ sat.1, ?_, ?_ ⟩
     . intro φ_1 a
@@ -493,9 +492,27 @@ def model2AnfModel_anfModel2Model
       simp_all only [FirstOrder.Language.Theory.model_iff, implies_true]
       apply Anf.anfStructureSatisfiesFlattenTerm
       · exact a
-  | rel R ts => sorry
+  | rel R ts =>
+    have flatsat := rel_satImpliesFlattenTerm struct' sat
+    have same := λ i ↦ flatsat_termeq_model2AnfModel_anfModel2Model struct' (flatsat i)
+    expand_rewriteSentence
+    expand_rewriteSentence at sat
+    simp [←same]
+    simp_all only [FirstOrder.Language.Theory.model_iff]
+    obtain ⟨left, right⟩ := sat
+    apply And.intro
+    · exact left
+    · intro φ_1 x h
+      apply Anf.anfStructureSatisfiesFlattenTerm
+      · exact h
   | imp f₁ f₂ => sorry
-  | all f => sorry
+  | all f =>
+    rw [all_logicalEquivalenceInCorrespondingModel]
+    simp [rewrite_sentence, flatten_sentence] at sat
+    have heq: (canonicalEmbedding.onBoundedFormula f).all = (canonicalEmbedding.onBoundedFormula f.all) := by
+      simp_all only [Nat.reduceAdd, FirstOrder.Language.LHom.onBoundedFormula]
+    rwa [heq, Reduct.same_carrier_satisfiability canonicalEmbedding f.all M] at sat
+
 
 theorem equisatisfiability
   (γ: L.Sentence):
