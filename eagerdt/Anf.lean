@@ -123,31 +123,6 @@ lemma anfModel2Model_model2AnfModel:
     | succ n => simp_all only [model2AnfModel]
   . simp_all only [model2AnfModel]
 
--- def model2AnfModel_anfModel2Model:
---   model2AnfModel (anfModel2Model struct') = struct' := by
---   simp [model2AnfModel]
---   ext n f xs
---   . rw [FirstOrder.Language.Structure.funMap]
---     cases n with
---     | zero =>
---       cases f with
---       | inl val =>
---         rw [FirstOrder.Language.Structure.funMap]
---         dsimp
---         rw [anfModel2Model]
---       | inr val =>
---         rw [FirstOrder.Language.Structure.funMap]
---         conv =>
---           lhs; dsimp; rw [anfModel2Model]
-
---         rw [FirstOrder.Language.Structure.funMap]
---         dsimp
---     | succ n => simp_all only [anfModel2Model]
---   . simp_all only [anfModel2Model, FirstOrder.Language.constantsOn]
---     cases f with
---     | inl val => simp
---     | inr val => cases val
-
 @[simp]
 lemma realize_relabel_empty
   (struct : L.Structure M)
@@ -378,7 +353,6 @@ lemma eq_logicalEquivalenceInCorrespondingModel (t₁ t₂: L.Term (Empty ⊕ Fi
         | inr h_1 =>
           apply models_t2_flat
           simp_all only
-    -- simp [Iff.intro (λ _ ↦ trivial) (λ _ ↦ flatsat)]
     rw [anfModel2Model_model2AnfModel]
     simp_all only [FirstOrder.Language.Theory.model_iff, implies_true, and_self, and_true, struct']
 
@@ -497,18 +471,20 @@ lemma flatsat_termeq_model2AnfModel_anfModel2Model
   rw [←flateq, ←same, anfModel2Model_model2AnfModel]
 
 lemma term_canonical_embedding_model2AnfModel_anfModel2Model
+  {l: ℕ}
+  (xs: (Empty ⊕ Fin l) → M)
   (t: L.Term (Empty ⊕ Fin l))
   (struct'1: L.Anf.Structure M)
 :
-  @FirstOrder.Language.Term.realize L.Anf M struct'1 Empty default (canonicalEmbedding.onTerm t) =
-  @FirstOrder.Language.Term.realize L.Anf M (model2AnfModel (anfModel2Model struct'1)) Empty default (canonicalEmbedding.onTerm t) := by
+  @FirstOrder.Language.Term.realize L.Anf M struct'1 (Empty ⊕ Fin l) xs (canonicalEmbedding.onTerm t) =
+  @FirstOrder.Language.Term.realize L.Anf M (model2AnfModel (anfModel2Model struct'1)) (Empty ⊕ Fin l) xs (canonicalEmbedding.onTerm t) := by
   cases t with
-  | var _ => contradiction
+  | var v => simp_all only [FirstOrder.Language.LHom.onTerm, FirstOrder.Language.Term.realize_var]
   | func f ts =>
     rw [canonicalEmbedding, FirstOrder.Language.LHom.onTerm]
     dsimp
     conv =>
-      lhs; rhs; enter [i]; rw [←canonicalEmbedding, term_canonical_embedding_model2AnfModel_anfModel2Model (ts i) struct'1]
+      lhs; rhs; enter [i]; rw [←canonicalEmbedding, term_canonical_embedding_model2AnfModel_anfModel2Model xs (ts i) struct'1]
     have heq:  @FirstOrder.Language.Structure.funMap L.Anf M struct'1 _ (Sum.inl f) =  @FirstOrder.Language.Structure.funMap L.Anf M (model2AnfModel (anfModel2Model struct'1)) _ (Sum.inl f) := by
       simp_all only [FirstOrder.Language.constantsOn_Functions, FirstOrder.Language.constantsOnFunc]
       simp [anfModel2Model, model2AnfModel]
@@ -534,8 +510,15 @@ lemma canonical_embedding_model2AnfModel_anfModel2Model
     rfl
   | equal t₁ t₂ =>
     simp
-    rw [term_canonical_embedding_model2AnfModel_anfModel2Model (toGroundTerm t₁) struct'1]
-  | rel R ts => sorry
+    rw [term_canonical_embedding_model2AnfModel_anfModel2Model (Sum.elim default xs) t₁ struct'1]
+    rw [term_canonical_embedding_model2AnfModel_anfModel2Model (Sum.elim default xs) t₂ struct'1]
+  | rel R ts =>
+    simp
+    conv =>
+      lhs; rhs; enter [i]; rw [term_canonical_embedding_model2AnfModel_anfModel2Model (Sum.elim default xs) (ts i) struct'1]
+    have same_R: @FirstOrder.Language.Structure.RelMap L.Anf _ struct'1 _ (canonicalEmbedding.onRelation R) = @FirstOrder.Language.Structure.RelMap L.Anf _ (model2AnfModel (anfModel2Model struct'1)) _ (canonicalEmbedding.onRelation R) := by
+      simp [model2AnfModel, anfModel2Model, canonicalEmbedding]
+    rw [same_R]
   | imp f₁ f₂ =>
     rw [FirstOrder.Language.LHom.onBoundedFormula]
     have hiff1 := canonical_embedding_model2AnfModel_anfModel2Model xs f₁ struct'1
@@ -609,35 +592,10 @@ lemma flatsat_equisat_model2AnfModel_anfModel2Model
     have heq: (canonicalEmbedding.onBoundedFormula f).all = (canonicalEmbedding.onBoundedFormula f.all) := by
       simp_all only [Nat.reduceAdd, FirstOrder.Language.LHom.onBoundedFormula]
     rw [heq]
-
     expand_realize
     rw [@canonical_embedding_model2AnfModel_anfModel2Model L M 0 (@default (Fin 0 → M) Unique.instInhabited) f.all struct'1]
 
-    -- let γ' := canonicalEmbedding.onBoundedFormula f.all
-    -- have heqγ: canonicalEmbedding.onBoundedFormula f.all = γ' := by rfl
-    -- rw [heqγ]
-    -- expand_realize
-
-    -- expand_realize
-    -- rw [anfModel2Model, model2AnfModel, canonicalEmbedding]
-    -- dsimp
-    -- expand_realize
-    -- simp
-
-
-
-    -- rw [heq, @Reduct.same_carrier_satisfiability L L.Anf canonicalEmbedding f.all M struct'1, @Reduct.same_carrier_satisfiability L L.Anf canonicalEmbedding f.all M struct'2]
-    -- have heq: (@FirstOrder.Language.LHom.reduct L L.Anf canonicalEmbedding M struct'1) = (@FirstOrder.Language.LHom.reduct L L.Anf canonicalEmbedding M struct'2) := by
-    --   dsimp
-    --   sorry
-
-    -- sorry
-
-
-
-
-
-def model2AnfModel_anfModel2Model
+lemma model2AnfModel_anfModel2Model
   (γ: L.Sentence)
 :
   @FirstOrder.Language.Theory.Model L.Anf M
