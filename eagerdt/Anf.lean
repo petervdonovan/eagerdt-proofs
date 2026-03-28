@@ -496,6 +496,33 @@ lemma flatsat_termeq_model2AnfModel_anfModel2Model
   have flateq := flattenTerm_sameInterpretationUnderModel models_t_flat
   rw [←flateq, ←same, anfModel2Model_model2AnfModel]
 
+lemma canonical_embedding_model2AnfModel_anfModel2Model
+  (γ: L.Sentence)
+  (struct'1: L.Anf.Structure M)
+:
+  @FirstOrder.Language.Sentence.Realize L.Anf M
+    struct'1 (canonicalEmbedding.onBoundedFormula γ) ↔
+  @FirstOrder.Language.Sentence.Realize L.Anf M
+    (model2AnfModel (anfModel2Model struct'1)) (canonicalEmbedding.onBoundedFormula γ) := by
+  let struct'2 := (model2AnfModel (anfModel2Model struct'1))
+  cases γ with
+  | falsum =>
+    simp_all only [FirstOrder.Language.LHom.onBoundedFormula]
+    rfl
+  | equal t₁ t₂ => sorry
+  | rel R ts => sorry
+  | imp f₁ f₂ =>
+    expand_realize
+    rw [FirstOrder.Language.LHom.onBoundedFormula]
+    have hiff1 := canonical_embedding_model2AnfModel_anfModel2Model f₁ struct'1
+    have hiff2 := canonical_embedding_model2AnfModel_anfModel2Model f₂ struct'1
+    expand_realize at hiff1
+    expand_realize at hiff2
+    expand_realize
+    rw [hiff1, hiff2]
+  | all f => sorry
+
+
 lemma flatsat_equisat_model2AnfModel_anfModel2Model
   {γ: L.Sentence}
   {struct'1: L.Anf.Structure M}
@@ -521,9 +548,64 @@ lemma flatsat_equisat_model2AnfModel_anfModel2Model
     simp
     expand_rewriteSentence
     rw [same1, same2]
-  | rel R ts => sorry
-  | imp f₁ f₂ => sorry
-  | all f => sorry
+  | rel R ts =>
+    rw [flatten_sentence] at flatsat1
+    expand_realize at flatsat1
+    simp only [FirstOrder.Language.Theory.model_iff, Set.mem_iUnion] at flatsat1
+    have flatsat1': ∀ i, @FirstOrder.Language.Theory.Model L.Anf M struct'1 (flatten_term (toGroundTerm (ts i))) := by
+      intro i
+      rw [@FirstOrder.Language.Theory.model_iff]
+      intro φ hφ
+      exact flatsat1 φ ⟨ i, hφ ⟩
+    have same := λ i ↦ flatsat_termeq_model2AnfModel_anfModel2Model struct'1 (flatsat1' i)
+    rw [flatten_sentence, asConst']
+    simp
+    expand_rewriteSentence
+    conv =>
+      lhs; rhs; enter [i]; rw [same i]
+    simp_all only [forall_exists_index, FirstOrder.Language.Theory.model_iff]
+    rfl
+  | imp f₁ f₂ =>
+    rw [flatten_sentence] at flatsat1
+    expand_realize at flatsat1
+    simp only [FirstOrder.Language.Theory.model_union_iff] at flatsat1
+    have iff1 := flatsat_equisat_model2AnfModel_anfModel2Model flatsat1.1
+    have iff2 := flatsat_equisat_model2AnfModel_anfModel2Model flatsat1.2
+    simp only [flatten_sentence]
+    expand_realize
+    expand_realize at iff1
+    expand_realize at iff2
+    rw [iff1, iff2]
+  | all f =>
+    simp_all only [flatten_sentence]
+    have heq: (canonicalEmbedding.onBoundedFormula f).all = (canonicalEmbedding.onBoundedFormula f.all) := by
+      simp_all only [Nat.reduceAdd, FirstOrder.Language.LHom.onBoundedFormula]
+    rw [heq]
+
+    rw [canonical_embedding_model2AnfModel_anfModel2Model]
+
+    -- let γ' := canonicalEmbedding.onBoundedFormula f.all
+    -- have heqγ: canonicalEmbedding.onBoundedFormula f.all = γ' := by rfl
+    -- rw [heqγ]
+    -- expand_realize
+
+    -- expand_realize
+    -- rw [anfModel2Model, model2AnfModel, canonicalEmbedding]
+    -- dsimp
+    -- expand_realize
+    -- simp
+
+
+
+    -- rw [heq, @Reduct.same_carrier_satisfiability L L.Anf canonicalEmbedding f.all M struct'1, @Reduct.same_carrier_satisfiability L L.Anf canonicalEmbedding f.all M struct'2]
+    -- have heq: (@FirstOrder.Language.LHom.reduct L L.Anf canonicalEmbedding M struct'1) = (@FirstOrder.Language.LHom.reduct L L.Anf canonicalEmbedding M struct'2) := by
+    --   dsimp
+    --   sorry
+
+    -- sorry
+
+
+
 
 
 def model2AnfModel_anfModel2Model
