@@ -11,4 +11,9 @@ scoped[FirstOrder] notation:25 S " ↪[" L "] " S' => @FirstOrder.Language.Embed
 
 namespace FirstOrder.Language
 def GroundTerm (L: FirstOrder.Language) := L.Term Empty
+def Dup (L: FirstOrder.Language): FirstOrder.Language :=
+  {
+    Functions l := L.Functions l ⊕ L.Functions l
+    Relations l := L.Relations l ⊕ L.Relations l
+  }
 end FirstOrder.Language

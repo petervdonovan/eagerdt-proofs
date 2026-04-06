@@ -650,7 +650,7 @@ lemma model2AnfModel_anfModel2Model
     rwa [heq, Reduct.same_carrier_satisfiability canonicalEmbedding f.all M] at sat
 
 
-theorem equisatisfiability
+theorem equisatisfiability_sentence
   (γ: L.Sentence):
     (∃ struct': L.Anf.Structure M,
       struct' ⊨ (rewrite_sentence γ)) ↔
@@ -668,5 +668,13 @@ theorem equisatisfiability
     let struct' := model2AnfModel struct
     refine ⟨ struct', ?_ ⟩
     exact (logicalEquivalenceInCorrespondingModel struct γ).mpr sat
+
+theorem equisatisfiability
+  (Γ: L.Theory):
+    (∃ struct': L.Anf.Structure M,
+      struct' ⊨ ⋃ γ ∈ Γ, rewrite_sentence γ) ↔
+    (∃ struct: L.Structure M,
+      struct ⊨ Γ) := by
+  sorry
 
 end Anf

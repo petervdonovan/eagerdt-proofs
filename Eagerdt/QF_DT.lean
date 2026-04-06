@@ -9,8 +9,8 @@ end FirstOrder.Language
 
 namespace FirstOrder.Language.Structure
 
-def ContainsTermModel {L L': FirstOrder.Language} {M: Type w} (ϕ : L →ᴸ L') (S: L'.Structure M) :=
-  (FirstOrder.Language.TermModel L) ↪[L] @FirstOrder.Language.LHom.reduct L L' ϕ _ S
+def containsTermModel {L L': FirstOrder.Language} {M: Type w} (ϕ : L →ᴸ L') (S: L'.Structure M) :=
+  Nonempty ((FirstOrder.Language.TermModel L) ↪[L] @FirstOrder.Language.LHom.reduct L L' ϕ _ S)
 
 end FirstOrder.Language.Structure
 
