@@ -2,7 +2,7 @@ name = "eagerdt"
 defaultTargets = []
 
 [[lean_lib]]
-name = "eagerdt"
+name = "Eagerdt"
 
 [[require]]
 name = "mathlib"
