@@ -7,6 +7,8 @@ notation:51 S " ⊨ " φ => @FirstOrder.Language.Sentence.Realize _ _ S φ
 notation:51 S " ⊨ " Γ => @FirstOrder.Language.Theory.Model _ _
     S Γ
 
+scoped[FirstOrder] notation:25 S " ↪[" L "] " S' => @FirstOrder.Language.Embedding L _ _ S S'
+
 namespace FirstOrder.Language
 def GroundTerm (L: FirstOrder.Language) := L.Term Empty
 end FirstOrder.Language

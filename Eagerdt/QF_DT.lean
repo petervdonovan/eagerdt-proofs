@@ -1,22 +1,19 @@
-import Mathlib.ModelTheory.Basic
-import Mathlib.ModelTheory.Satisfiability
-import Mathlib.ModelTheory.Syntax
-import Mathlib.ModelTheory.Semantics
 import Eagerdt.Basic
 
 namespace FirstOrder.Language
-
-def DT (L: FirstOrder.Language): L.Structure (L.GroundTerm) := {
+def TermModel (L: FirstOrder.Language): L.Structure (L.GroundTerm) := {
   funMap f ts := .func f ts
-  RelMap _ _ := False
+  RelMap _ _ := False  -- L should be algebraic (relations are irrelevant)
 }
-
-
-
 end FirstOrder.Language
 
+namespace FirstOrder.Language.Structure
+
+def ContainsTermModel {L L': FirstOrder.Language} {M: Type w} (ϕ : L →ᴸ L') (S: L'.Structure M) :=
+  (FirstOrder.Language.TermModel L) ↪[L] @FirstOrder.Language.LHom.reduct L L' ϕ _ S
+
+end FirstOrder.Language.Structure
+
 namespace QF_DT
-
-
 
 end QF_DT

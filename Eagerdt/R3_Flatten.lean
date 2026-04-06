@@ -20,7 +20,7 @@ def Empty0.{u'} {C : Sort u'}: Empty ⊕ Fin 0 → C
     | mk val isLt => contradiction
 
 @[simp]
-lemma Empty0Vars: @Sum.elim Empty (Fin 0) M default default = default := by
+lemma Empty0Vars {M}: @Sum.elim Empty (Fin 0) M default default = default := by
   unfold Sum.elim
   funext nope
   exact Empty0 nope
