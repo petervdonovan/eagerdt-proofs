@@ -52,7 +52,7 @@ end QF_DT
 
 namespace FirstOrder.Language.Structure
 
-def containsDatatypesLanguage {L: FirstOrder.Language} {L': FirstOrder.Language} {M: Type w} (ϕ : (QF_DT.Language L) →ᴸ L') (S: L'.Structure M) :=
+def containsDatatypes {L: FirstOrder.Language} {L': FirstOrder.Language} {M: Type w} (ϕ : (QF_DT.Language L) →ᴸ L') (S: L'.Structure M) :=
   Nonempty ((QF_DT.Structure L) ↪[QF_DT.Language L] @FirstOrder.Language.LHom.reduct _ L' ϕ _ S)
 
 end FirstOrder.Language.Structure
