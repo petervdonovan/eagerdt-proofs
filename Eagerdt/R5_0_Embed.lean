@@ -12,14 +12,10 @@ variable (φ ψ : L.Formula α)
 variable (Γ : L.Theory)
 variable {M: Type w}
 
-def ϕ' (ϕ: L →ᴸ L'): L →ᴸ L'.Dup := {
-  onFunction _ f := Sum.inl (ϕ.onFunction f)
-  onRelation _ R := Sum.inl (ϕ.onRelation R)
-}
-
 theorem equisatisfiability (Γ: L'.Theory) (ϕ: L →ᴸ L'):
   (∃ struct: L'.Dup.Structure M,
-    struct.containsTermModel (ϕ' ϕ) ∧ struct ⊨ (ϕ' (FirstOrder.Language.LHom.id L')).onTheory Γ) ↔
+    struct.containsTermModel (FirstOrder.Language.Dup.lift ϕ)
+    ∧ struct ⊨ (FirstOrder.Language.Dup.lift (FirstOrder.Language.LHom.id L')).onTheory Γ) ↔
   (∃ struct: L'.Structure M,
     struct.containsTermModel ϕ ∧ struct ⊨ Γ)
   := sorry
