@@ -2,7 +2,18 @@ import Eagerdt.Reduct
 import Eagerdt.Basic
 
 namespace FirstOrder.Language
+
 def Anf (L: FirstOrder.Language) := L[[L.GroundTerm]]
+
+namespace Anf
+
+def lift {L L' : FirstOrder.Language} (ϕ: L →ᴸ L'): L →ᴸ L'.Anf := {
+  onFunction _ f := Sum.inl (ϕ.onFunction f)
+  onRelation _ R := Sum.inl (ϕ.onRelation R)
+}
+
+end Anf
+
 end FirstOrder.Language
 
 namespace Anf

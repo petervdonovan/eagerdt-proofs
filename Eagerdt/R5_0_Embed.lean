@@ -4,19 +4,19 @@ import Eagerdt.QF_DT
 
 namespace R5_0_Embed
 
-variable {L L' : FirstOrder.Language}
+variable {G L : FirstOrder.Language}
 variable {α : Type u}
 variable {β : Type v}
-variable (t s : L.Term α)
-variable (φ ψ : L.Formula α)
-variable (Γ : L.Theory)
+variable (t s : G.Term α)
+variable (φ ψ : G.Formula α)
+variable (Γ : G.Theory)
 variable {M: Type w}
 
-theorem equisatisfiability (Γ: L'.Theory) (ϕ: (QF_DT.Language L) →ᴸ L'):
-  (∃ struct: L'.Dup.Structure M,
-    struct.containsDatatypes (FirstOrder.Language.Dup.lift ϕ)
-    ∧ struct ⊨ (FirstOrder.Language.Dup.lift (FirstOrder.Language.LHom.id L')).onTheory Γ) ↔
-  (∃ struct: L'.Structure M,
+theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+  (∃ struct: L.Dup.Anf.Structure M,
+    struct.containsDatatypes (ϕ |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift)
+    ∧ struct ⊨ (FirstOrder.Language.LHom.id L |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift).onTheory Γ) ↔
+  (∃ struct: L.Structure M,
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := sorry
 

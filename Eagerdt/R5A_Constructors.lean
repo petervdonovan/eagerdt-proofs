@@ -4,22 +4,36 @@ import Eagerdt.QF_DT
 
 namespace R5_A_Constructors
 
-variable {L L' : FirstOrder.Language}
+variable {G L : FirstOrder.Language}
 variable {α : Type u}
 variable {β : Type v}
 variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
-variable (Γ : L.Theory)
+variable (Γ : L.Dup.Anf.Theory)
+variable (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf)
 variable {M: Type w}
 
--- quantifier-free is only needed to guarantee we reach a normal form, not to guarantee equisatisfiability
-def rewrite_sentence (γ: L.Anf.Sentence): L.Anf.Theory := sorry
+def involvesConstructorsFlatSentence (γ: L.Dup.Anf.Sentence): Prop :=
+  match γ with
+  | .equal _const t => match t with
+    | @FirstOrder.Language.func _ _ l f _ => ∃ f': G.Functions l, ϕ.onFunction (.inl f') = f
+    | _ => False
+  | _ => False
 
-theorem equisatisfiability (Γ: L'.Anf.Theory) (ϕ: L →ᴸ L'.Anf):
-  (∃ struct: L'.Anf.Structure M,
-    struct ⊨ ⋃ γ ∈ Γ, rewrite_sentence γ) ↔
-  (∃ struct': L'.Anf.Structure M,
-    struct'.containsTermModel ϕ ∧ struct' ⊨ Γ)
+def involvesConstructors (Γ: L.Dup.Anf.Theory): Prop :=
+  ∃ γ ∈ Γ, involvesConstructorsFlatSentence ϕ γ
+
+def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Dup.Anf.Theory := sorry
+
+def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
+
+theorem constructorElimination: ¬ involvesConstructors ϕ Γ := sorry
+
+theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
+  (∃ struct: L.Dup.Anf.Structure M,
+    struct.containsDatatypes ϕ ∧ struct ⊨ rewrite Γ) ↔
+  (∃ struct: L.Dup.Anf.Structure M,
+    struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := sorry
 
 end R5_A_Constructors
