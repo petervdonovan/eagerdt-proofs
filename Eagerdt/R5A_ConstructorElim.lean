@@ -2,7 +2,7 @@ import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
 
-namespace R5_A_Constructors
+namespace R5_A_ConstructorElim
 
 variable {G L : FirstOrder.Language}
 variable {α : Type u}
@@ -36,4 +36,4 @@ theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := sorry
 
-end R5_A_Constructors
+end R5_A_ConstructorElim

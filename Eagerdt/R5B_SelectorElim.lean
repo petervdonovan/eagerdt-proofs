@@ -2,7 +2,7 @@ import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
 
-namespace R5_B_Testers
+namespace R5_B_SelectorElim
 
 variable {G L : FirstOrder.Language}
 variable {α : Type u}
@@ -13,9 +13,21 @@ variable (Γ : L.Dup.Anf.Theory)
 variable (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf)
 variable {M: Type w}
 
+def involvesSelectorsFlatSentence (γ: L.Dup.Anf.Sentence): Prop :=
+  match γ with
+  | .equal _const t => match t with
+    | @FirstOrder.Language.func _ _ 1 f _ => ∃ f': QF_DT.Selector G, ϕ.onFunction (.inr f') = f
+    | _ => False
+  | _ => False
+
+def involvesSelectors (Γ: L.Dup.Anf.Theory): Prop :=
+  ∃ γ ∈ Γ, involvesSelectorsFlatSentence ϕ γ
+
 def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Dup.Anf.Theory := sorry
 
 def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
+
+theorem selectorElimination: ¬ involvesSelectors ϕ Γ := sorry
 
 theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
   (∃ struct: L.Dup.Anf.Structure M,
@@ -24,4 +36,4 @@ theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := sorry
 
-end R5_B_Testers
+end R5_B_SelectorElim

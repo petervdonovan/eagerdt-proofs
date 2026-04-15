@@ -1,8 +1,9 @@
 import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
+import Eagerdt.Freeness
 
-namespace R6_B_TesterElim
+namespace R6_1_6_2_TesterElim
 
 variable {G L : FirstOrder.Language}
 variable {α : Type u}
@@ -29,14 +30,11 @@ def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
 theorem testerElimination: ¬ involvesTesters ϕ Γ := sorry
 
--- def SatisfiesDagShapedAxiomScheme (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf) (struct: L.Dup.Anf.Structure M) :=
---   ∀ (a b: M), a = b ↔ ∃ (l: ℕ) (f: G.Functions l) (xs: Fin l → M), a = struct.funMap f xs = struct.funMap
-
 theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
   (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ ∧ struct ⊨ rewrite Γ) ↔
+    struct.containsDatatypes ϕ ∧ Freeness.infinitelyAcyclic struct ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := sorry
 
-end R6_B_TesterElim
+end R6_1_6_2_TesterElim
