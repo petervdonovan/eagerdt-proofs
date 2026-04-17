@@ -21,5 +21,9 @@ def lift {L L' : FirstOrder.Language} (ϕ: L →ᴸ L'): L →ᴸ L'.Dup := {
   onFunction _ f := Sum.inl (ϕ.onFunction f)
   onRelation _ R := Sum.inl (ϕ.onRelation R)
 }
+def liftR {L L' : FirstOrder.Language} (ϕ: L →ᴸ L'): L →ᴸ L'.Dup := {
+  onFunction _ f := Sum.inr (ϕ.onFunction f)
+  onRelation _ R := Sum.inr (ϕ.onRelation R)
+}
 end Dup
 end FirstOrder.Language

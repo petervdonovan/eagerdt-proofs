@@ -10,28 +10,28 @@ variable {α : Type u}
 variable {β : Type v}
 variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
-variable (Γ : L.Dup.Anf.Theory)
-variable (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf)
+variable (Γ : L.Anf.Theory)
+variable (ϕ: (QF_DT.Language G) →ᴸ L.Anf)
 variable {M: Type w}
 
 -- These need to be the constants that the input query "says something about" that are the roots from which we instantiate the acyclicality axioms. Not made precise yet.
-def relevantConstants (Γ: L.Dup.Anf.Theory): Set L.GroundTerm := sorry
+def relevantConstants (Γ: L.Anf.Theory): Set L.GroundTerm := sorry
 
-def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Dup.Anf.Theory := sorry
+def rewriteSentence (γ: L.Anf.Sentence): L.Anf.Theory := sorry
 
-def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
+def rewrite (Γ: L.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
-theorem equisatisfiabilityForFiniteAcyclicality (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
-  (∃ struct: L.Dup.Anf.Structure M,
+theorem equisatisfiabilityForFiniteAcyclicality (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Anf):
+  (∃ struct: L.Anf.Structure M,
     Freeness.acyclicToDepthK (relevantConstants Γ) struct ∧ struct ⊨ Γ) ↔
-  (∃ struct: L.Dup.Anf.Structure M,
+  (∃ struct: L.Anf.Structure M,
     Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γ)
   := sorry
 
-theorem equisatisfiabilityForRewrite (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
-  (∃ struct: L.Dup.Anf.Structure M,
+theorem equisatisfiabilityForRewrite (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Anf):
+  (∃ struct: L.Anf.Structure M,
     struct ⊨ rewrite Γ) ↔
-  (∃ struct: L.Dup.Anf.Structure M,
+  (∃ struct: L.Anf.Structure M,
     Freeness.acyclicToDepthK (relevantConstants Γ) struct ∧ struct ⊨ Γ)
   := sorry
 
