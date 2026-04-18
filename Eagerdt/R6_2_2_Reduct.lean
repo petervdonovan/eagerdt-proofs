@@ -3,7 +3,7 @@ import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
 import Eagerdt.Freeness
 
-namespace R6_3_Acyclicality
+namespace R6_2_2_Reduct
 
 variable {G L : FirstOrder.Language}
 variable {α : Type u}
@@ -14,7 +14,7 @@ variable (Γ : L.Dup.Anf.Theory)
 variable (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf)
 variable {M: Type w}
 
-def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Dup.Anf.Theory := sorry
+def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Anf.Theory := sorry
 
 def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
@@ -27,11 +27,11 @@ theorem equisatisfiabilityNoEmbedding (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Languag
 
 def reduct (struct: L.Dup.Anf.Structure M): L.Anf.Structure M := sorry
 
-theorem equisatisfiabilityForReduct (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
+theorem equisatisfiabilityForReduct (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
   (∃ struct: L.Anf.Structure M,
-    Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γ) ↔
+    Freeness.infinitelyAcyclic struct ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
-    Freeness.infinitelyAcyclic struct ∧ reduct struct ⊨  Γ)
+    Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γ)
   := sorry
 
-end R6_3_Acyclicality
+end R6_2_2_Reduct
