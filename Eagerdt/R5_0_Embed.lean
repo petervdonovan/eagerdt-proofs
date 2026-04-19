@@ -16,11 +16,40 @@ def lift_lhom (ϕ: (QF_DT.Language G) →ᴸ L) := (ϕ |> FirstOrder.Language.Du
 
 def lift_theory := (FirstOrder.Language.LHom.id L |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift).onTheory
 
-theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem equisatisfiability [Inhabited M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Dup.Anf.Structure M,
     struct.containsDatatypes (lift_lhom ϕ) ∧ struct ⊨ lift_theory Γ) ↔
   (∃ struct: L.Structure M,
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
-  := sorry
+  := by
+  let lhom : L →ᴸ L.Dup.Anf :=
+    FirstOrder.Language.LHom.id L |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift
+  have hinj : FirstOrder.Language.LHom.Injective lhom := by
+    constructor <;> intro n f g h <;> exact Sum.inl_injective (Sum.inl_injective h)
+  have reduct_eq : ∀ (S : L.Dup.Anf.Structure M),
+      @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Dup.Anf (lift_lhom ϕ) M S =
+      @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L ϕ M
+        (@FirstOrder.Language.LHom.reduct L L.Dup.Anf lhom M S) := fun S => by
+    ext n f xs <;> simp [FirstOrder.Language.LHom.reduct, lift_lhom, lhom,
+      FirstOrder.Language.Anf.lift, FirstOrder.Language.Dup.lift, FirstOrder.Language.LHom.id]
+  constructor
+  · rintro ⟨struct_anf, hcd, hsat⟩
+    letI : L.Dup.Anf.Structure M := struct_anf
+    refine ⟨lhom.reduct M, ?_, ?_⟩
+    · simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd ⊢
+      rw [← reduct_eq struct_anf]; exact hcd
+    · rw [@FirstOrder.Language.Theory.model_iff] at hsat ⊢
+      intro γ hγ
+      exact (Reduct.same_carrier_satisfiability lhom γ).mp (hsat _ ⟨γ, hγ, rfl⟩)
+  · rintro ⟨struct, hcd, hsat⟩
+    letI : L.Structure M := struct
+    letI : L.Dup.Anf.Structure M := Reduct.expandAlong lhom hinj M
+    have hreduct := Reduct.reduct_expandAlong lhom hinj M
+    refine ⟨Reduct.expandAlong lhom hinj M, ?_, ?_⟩
+    · simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd ⊢
+      rw [reduct_eq (Reduct.expandAlong lhom hinj M), hreduct]; exact hcd
+    · rw [@FirstOrder.Language.Theory.model_iff] at hsat ⊢
+      rintro γ' ⟨γ, hγ, rfl⟩
+      exact (Reduct.same_carrier_satisfiability lhom γ).mpr (hreduct.symm ▸ hsat γ hγ)
 
 end R5_0_Embed
