@@ -396,7 +396,7 @@ lemma all_logicalEquivalenceInCorrespondingModel (φ: L.BoundedFormula Empty 1):
   simp only [FirstOrder.Language.LHom.onBoundedFormula, Nat.reduceAdd,
     FirstOrder.Language.Theory.model_singleton_iff]
   rw [←anfModel2Model_model2AnfModel struct]
-  rw [←Reduct.same_carrier_satisfiability canonicalEmbedding φ.all M]
+  rw [←Reduct.same_carrier_satisfiability canonicalEmbedding φ.all]
   rw [anfModel2Model_model2AnfModel]
   rfl
 
@@ -658,7 +658,7 @@ lemma model2AnfModel_anfModel2Model
     simp [rewrite_sentence, flatten_sentence] at sat
     have heq: (canonicalEmbedding.onBoundedFormula f).all = (canonicalEmbedding.onBoundedFormula f.all) := by
       simp_all only [Nat.reduceAdd, FirstOrder.Language.LHom.onBoundedFormula]
-    rwa [heq, Reduct.same_carrier_satisfiability canonicalEmbedding f.all M] at sat
+    rwa [heq, Reduct.same_carrier_satisfiability canonicalEmbedding f.all] at sat
 
 
 theorem equisatisfiability_sentence
@@ -686,6 +686,29 @@ theorem equisatisfiability
       struct' ⊨ ⋃ γ ∈ Γ, rewrite_sentence γ) ↔
     (∃ struct: L.Structure M,
       struct ⊨ Γ) := by
-  sorry
+  constructor
+  . intro hexists
+    obtain ⟨ struct', sat ⟩ := hexists
+    let struct := anfModel2Model struct'
+    refine ⟨ struct, ?_ ⟩
+    rw [FirstOrder.Language.Theory.model_iff]
+    intro γ hγ
+    have sat': M ⊨ rewrite_sentence γ := by
+      rw [FirstOrder.Language.Theory.model_iff]
+      intro φ hφ
+      exact (FirstOrder.Language.Theory.model_iff _).mp sat φ (Set.mem_iUnion₂.mpr ⟨γ, hγ, hφ⟩)
+    have sat' := model2AnfModel_anfModel2Model struct' γ sat'
+    exact (logicalEquivalenceInCorrespondingModel struct γ).mp sat'
+  . intro hexists
+    obtain ⟨struct, sat ⟩ := hexists
+    let struct' := model2AnfModel struct
+    refine ⟨ struct', ?_ ⟩
+    rw [FirstOrder.Language.Theory.model_iff]
+    intro φ hφ
+    simp only [Set.mem_iUnion] at hφ
+    obtain ⟨γ, hγ, hφ'⟩ := hφ
+    have sat_γ : struct ⊨ γ := (FirstOrder.Language.Theory.model_iff _).mp sat γ hγ
+    exact (FirstOrder.Language.Theory.model_iff _).mp
+      ((logicalEquivalenceInCorrespondingModel struct γ).mpr sat_γ) φ hφ'
 
 end Anf
