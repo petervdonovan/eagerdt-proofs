@@ -21,6 +21,7 @@ def rewriteSentence (γ: L.Anf.Sentence): L.Anf.Theory := sorry
 
 def rewrite (Γ: L.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
+-- TODO: to prove this it will be necessary to add a "stably infinite" hypothesis
 theorem equisatisfiabilityForFiniteAcyclicality (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Anf):
   (∃ struct: L.Anf.Structure M,
     Freeness.acyclicToDepthK (relevantConstants Γ) struct ∧ struct ⊨ Γ) ↔

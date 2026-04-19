@@ -2,6 +2,7 @@ import Mathlib.ModelTheory.Basic
 import Mathlib.ModelTheory.Satisfiability
 import Mathlib.ModelTheory.Syntax
 import Mathlib.ModelTheory.Semantics
+import Eagerdt.Basic
 
 namespace Reduct
 
@@ -43,10 +44,8 @@ theorem reduct_formula_realize
 
 theorem same_carrier_satisfiability
   (γ: L.Sentence)
-  (M : Type*)
   [struc': L'.Structure M]:
-  letI : L.Structure M := ϕ.reduct M
-  M ⊨ ϕ.onBoundedFormula γ ↔ M ⊨ γ := by
+  (struc' ⊨ ϕ.onBoundedFormula γ) ↔ (ϕ.reduct M) ⊨ γ := by
   letI : L.Structure M := ϕ.reduct M
   rw [Sentence.Realize, Sentence.Realize, Formula.Realize, Formula.Realize]
   have eq := reduct_formula_realize ϕ γ M default default
@@ -97,26 +96,56 @@ theorem reduct_expandAlong
       exact Classical.choose_spec h
     simp [hchoose]
 
-
-theorem equisatisfiability
+theorem equisatisfiabilitySentence
   (ϕ : L →ᴸ L')
   (hinjective: FirstOrder.Language.LHom.Injective ϕ)
   (γ: L.Sentence):
-    (∃ (M: Type u) (_: Inhabited M), ∃ _struct': L'.Structure M,
-      M ⊨ ϕ.onBoundedFormula γ) ↔
-    (∃ (M: Type u) (_: Inhabited M), ∃ _struct: L.Structure M,
-      M ⊨ γ) := by
+    (∃ (M: Type u) (_: Inhabited M), ∃ struct': L'.Structure M,
+      struct' ⊨ ϕ.onBoundedFormula γ) ↔
+    (∃ (M: Type u) (_: Inhabited M), ∃ struct: L.Structure M,
+      struct ⊨ γ) := by
   constructor
   . intro hexists_m
     rcases hexists_m with ⟨M, hinhabited, struct', sat⟩
     refine ⟨M, hinhabited, ϕ.reduct M, ?_⟩
-    exact (same_carrier_satisfiability ϕ γ M).mp sat
+    exact (same_carrier_satisfiability ϕ γ).mp sat
   . intro hexists_m
     rcases hexists_m with ⟨M, hinhabited, struct, sat⟩
     let struct': L'.Structure M := expandAlong ϕ hinjective M
     refine ⟨M, hinhabited, struct', ?_⟩
     have hreduct: ϕ.reduct M = struct := reduct_expandAlong ϕ hinjective M
     simp [←hreduct] at sat
-    exact (same_carrier_satisfiability ϕ γ M).mpr sat
+    exact (same_carrier_satisfiability ϕ γ).mpr sat
+
+theorem equisatisfiability
+  (ϕ : L →ᴸ L')
+  (hinjective: FirstOrder.Language.LHom.Injective ϕ)
+  (Γ: L.Theory):
+    (∃ (M: Type u) (_: Inhabited M), ∃ struct': L'.Structure M,
+      struct' ⊨ ϕ.onTheory Γ) ↔
+    (∃ (M: Type u) (_: Inhabited M), ∃ struct: L.Structure M,
+      struct ⊨ Γ) := by
+  constructor
+  . intro hexists_m
+    rcases hexists_m with ⟨M, hinhabited, struct', sat⟩
+    refine ⟨M, hinhabited, ϕ.reduct M, ?_⟩
+    rw [@FirstOrder.Language.Theory.model_iff]
+    rw [@FirstOrder.Language.Theory.model_iff] at sat
+    intro γ hγ
+    have sat': struct' ⊨ ϕ.onBoundedFormula γ := by aesop
+    exact (same_carrier_satisfiability ϕ γ).mp sat'
+  . intro hexists_m
+    rcases hexists_m with ⟨M, hinhabited, struct, sat⟩
+    let struct': L'.Structure M := expandAlong ϕ hinjective M
+    refine ⟨M, hinhabited, struct', ?_⟩
+    have hreduct: ϕ.reduct M = struct := reduct_expandAlong ϕ hinjective M
+    simp [←hreduct] at sat
+    rw [@FirstOrder.Language.Theory.model_iff]
+    intro γ' hγ'
+    have sat': ∃ (γ: L.Sentence), (ϕ.reduct M ⊨ γ) ∧ (ϕ.onBoundedFormula γ = γ') := by aesop
+    exact sat'.elim (λ γ hγ ↦
+      by
+        rw [←hγ.right]
+        exact (@same_carrier_satisfiability L L' ϕ _ γ).mpr hγ.left)
 
 end Reduct
