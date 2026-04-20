@@ -10,6 +10,11 @@ notation:51 S " ⊨ " Γ => @FirstOrder.Language.Theory.Model _ _
 scoped[FirstOrder] notation:25 S " ↪[" L "] " S' => @FirstOrder.Language.Embedding L _ _ S S'
 
 namespace FirstOrder.Language
+
+namespace Structure
+def realize {L : Language} {M : Type w} {α : Type u'} (v : α → M) (t: L.Term α) (struct: L.Structure M): M := @FirstOrder.Language.Term.realize L M struct α v t
+end Structure
+
 def GroundTerm (L: FirstOrder.Language) := L.Term Empty
 def Dup (L: FirstOrder.Language): FirstOrder.Language :=
   {

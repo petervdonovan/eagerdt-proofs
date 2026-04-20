@@ -27,29 +27,93 @@ def Language (G: FirstOrder.Language): FirstOrder.Language := G.sum {
     | _ => PEmpty
   }
 
-def Structure (G: FirstOrder.Language): (Language G).Structure G.GroundTerm :=
-  {
-    funMap {l} f ts :=
-      match f with
-      | .inl f => G.TermModel.funMap f ts
-      | .inr f =>
-      if h: l = 1 then
-        by simp [h] at f; simp [h] at ts; cases f with
-        | mk l fk => cases ts 0 with
-          | var nope => contradiction
-          | @func l' f' ts' => exact if h: l' = l then by simp [h] at ts'; exact ts' fk.2 else ts 0
+-- Embed a constructor (a function symbol of G of arity n) into (Language G).Functions n
+def embedConstructor {G : FirstOrder.Language} {n : ℕ} (f : G.Functions n) : (Language G).Functions n :=
+  Sum.inl f
+
+-- Embed a selector into (Language G).Functions 1
+def embedSelector {G : FirstOrder.Language} (s : Selector G) : (Language G).Functions 1 :=
+  Sum.inr s
+
+-- Embed a tester into (Language G).Relations 1
+def embedTester {G : FirstOrder.Language} (t : Tester G) : (Language G).Relations 1 :=
+  Sum.inr t
+
+-- Eliminate a function symbol of (Language G): it is either a constructor from G or a selector
+def casesFunctions {G : FirstOrder.Language} {n : ℕ} {C : Sort*}
+    (f : (Language G).Functions n)
+    (onConstructor : G.Functions n → C)
+    (onSelector : n = 1 → Selector G → C) : C :=
+  match f with
+  | .inl g => onConstructor g
+  | .inr s =>
+    match n, s with
+    | 1, s => onSelector rfl s
+    | 0, s => s.elim
+    | _ + 2, s => s.elim
+
+-- Eliminate a relation symbol of (Language G): it is either a relation from G or a tester
+def casesRelations {G : FirstOrder.Language} {n : ℕ} {C : Sort*}
+    (R : (Language G).Relations n)
+    (onRelation : G.Relations n → C)
+    (onTester : n = 1 → Tester G → C) : C :=
+  match R with
+  | .inl R => onRelation R
+  | .inr t =>
+    match n, t with
+    | 1, t => onTester rfl t
+    | 0, t => t.elim
+    | _ + 2, t => t.elim
+
+-- Apply a constructor: builds a ground term headed by f.
+def constructorMap {G : FirstOrder.Language} {n : ℕ} (f : G.Functions n)
+    (ts : Fin n → G.GroundTerm) : G.GroundTerm :=
+  .func f ts
+
+-- Apply a selector ⟨l, f, i⟩ to a ground term: if the term is headed by f (of arity l),
+-- return its i-th subterm; otherwise return the term unchanged.
+-- Uses classical logic since G.Functions may lack decidable equality.
+open Classical in
+noncomputable def selectorMap {G : FirstOrder.Language} (s : Selector G)
+    (term : G.GroundTerm) : G.GroundTerm :=
+  match term with
+  | .var v => v.elim
+  | @FirstOrder.Language.Term.func _ _ n f ts =>
+      if h : n = s.1 then
+        if h ▸ f = s.2.1 then ts (h.symm ▸ s.2.2) else term
       else
-        by simp only at f; contradiction
-    RelMap {l} R ts := match R with
-      | .inl R => False
-      | .inr R =>
-      if h: l = 1 then
-        by simp [h] at R; simp [h] at ts; cases ts 0 with
-        | var nope => contradiction
-        | @func l' f _ => exact if h: l' = R.1 then by simp [h] at f; exact f = R.2 else False
-      else
-        by simp only at R; contradiction
-  }
+        term
+
+-- A tester ⟨l, f⟩ holds of a ground term iff the term is headed by f (of arity l).
+def testerMap {G : FirstOrder.Language} (tst : Tester G)
+    (term : G.GroundTerm) : Prop :=
+  match term with
+  | .var v => v.elim
+  | @FirstOrder.Language.Term.func _ _ n f _ =>
+      (⟨n, f⟩ : Σ k, G.Functions k) = ⟨tst.1, tst.2⟩
+
+noncomputable def Structure (G: FirstOrder.Language): (Language G).Structure G.GroundTerm := {
+  funMap {_} f ts :=
+    casesFunctions f
+      (fun g => constructorMap g ts)
+      (fun h s => selectorMap s (ts (h.symm ▸ (0 : Fin 1))))
+  RelMap {_} R ts :=
+    casesRelations R
+      (fun _ => False)
+      (fun h t => testerMap t (ts (h.symm ▸ (0 : Fin 1))))
+}
+
+@[simp] theorem funMap_embedConstructor {G : FirstOrder.Language} {n : ℕ} (f : G.Functions n)
+    (ts : Fin n → G.GroundTerm) :
+    (Structure G).funMap (embedConstructor f) ts = constructorMap f ts := rfl
+
+@[simp] theorem funMap_embedSelector {G : FirstOrder.Language} (s : Selector G)
+    (term : G.GroundTerm) :
+    (Structure G).funMap (embedSelector s) (fun _ => term) = selectorMap s term := rfl
+
+@[simp] theorem relMap_embedTester {G : FirstOrder.Language} (tst : Tester G)
+    (term : G.GroundTerm) :
+    (Structure G).RelMap (embedTester tst) (fun _ => term) = testerMap tst term := rfl
 
 end QF_DT
 
