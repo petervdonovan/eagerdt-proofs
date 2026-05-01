@@ -20,18 +20,18 @@ def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
 theorem equisatisfiabilityNoEmbedding (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
   (∃ struct: L.Dup.Anf.Structure M,
-    Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γ) ↔
+    Freeness.infinitelyAcyclic ϕ struct ∧ struct ⊨ Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ ∧ Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γ)
+    struct.containsDatatypes ϕ ∧ Freeness.infinitelyAcyclic ϕ struct ∧ struct ⊨ Γ)
   := sorry
 
 def reduct (struct: L.Dup.Anf.Structure M): L.Anf.Structure M := sorry
 
-theorem equisatisfiabilityForReduct (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
+theorem equisatisfiabilityForReduct (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Anf.Structure M,
-    Freeness.infinitelyAcyclic struct ∧ struct ⊨ rewrite Γ) ↔
+    Freeness.infinitelyAcyclic (ϕ |> FirstOrder.Language.Anf.lift) struct ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
-    Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γ)
+    Freeness.infinitelyAcyclic (ϕ |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift) struct ∧ struct ⊨ Γ)
   := sorry
 
 end R6_2_2_Reduct

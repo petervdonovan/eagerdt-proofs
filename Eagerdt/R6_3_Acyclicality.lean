@@ -26,7 +26,7 @@ theorem equisatisfiabilityForFiniteAcyclicality (Γ: L.Anf.Theory) (ϕ: (QF_DT.L
   (∃ struct: L.Anf.Structure M,
     Freeness.acyclicToDepthK (relevantConstants Γ) struct ∧ struct ⊨ Γ) ↔
   (∃ struct: L.Anf.Structure M,
-    Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γ)
+    Freeness.infinitelyAcyclic ϕ struct ∧ struct ⊨ Γ)
   := sorry
 
 theorem equisatisfiabilityForRewrite (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Anf):

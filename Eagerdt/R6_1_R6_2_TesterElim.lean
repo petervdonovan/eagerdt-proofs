@@ -32,7 +32,7 @@ theorem testerElimination: ¬ involvesTesters ϕ Γ := sorry
 
 theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
   (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ ∧ Freeness.infinitelyAcyclic struct ∧ struct ⊨ rewrite Γ) ↔
+    struct.containsDatatypes ϕ ∧ Freeness.infinitelyAcyclic ϕ struct ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := sorry

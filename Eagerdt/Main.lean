@@ -50,13 +50,13 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
       (∃ struct: L.Anf.Structure M,
         Freeness.acyclicToDepthK (R6_3_Acyclicality.relevantConstants Γreduct) struct ∧ struct ⊨ Γreduct) ↔
       (∃ struct: L.Anf.Structure M,
-        Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γreduct) :=
+        Freeness.infinitelyAcyclic ϕA struct ∧ struct ⊨ Γreduct) :=
     R6_3_Acyclicality.equisatisfiabilityForFiniteAcyclicality Γreduct ϕA
   have reduct :
       (∃ struct: L.Anf.Structure M,
-        Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γreduct) ↔
+        Freeness.infinitelyAcyclic ϕA struct ∧ struct ⊨ Γreduct) ↔
       (∃ struct: L.Dup.Anf.Structure M,
-        Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γtester_elim) :=
+        Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) :=
     R6_2_2_Reduct.equisatisfiabilityForReduct Γtester_elim ϕ'
   have reduct_noemb :
       (∃ struct: L.Dup.Anf.Structure M,
