@@ -10,13 +10,13 @@ variable {β : Type v}
 variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
 variable (Γ : L.Dup.Anf.Theory)
-variable (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf)
+variable (ϕ: (QF_DT.Language G) →ᴸ L)
 variable {M: Type w}
 
 def involvesConstructorsFlatSentence (γ: L.Dup.Anf.Sentence): Prop :=
   match γ with
   | .equal _const t => match t with
-    | @FirstOrder.Language.func _ _ l f _ => ∃ f': G.Functions l, ϕ.onFunction (.inl f') = f
+    | @FirstOrder.Language.func _ _ l f _ => ∃ f': G.Functions l, ϕ.dupL.anf.onFunction (.inl f') = f
     | _ => False
   | _ => False
 
@@ -36,18 +36,18 @@ def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
 theorem constructorElimination: ¬ involvesConstructors ϕ (rewrite Γ) := sorry
 
-theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
+theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ ∧ struct ⊨ rewrite Γ) ↔
+    struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
+    struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ)
   := sorry
 
-theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
+theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
     (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
-      struct.containsDatatypes ϕ ∧ struct ⊨ rewrite Γ) ↔
+      struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite Γ) ↔
     (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
-      struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
+      struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) :=
   exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiability Γ ϕ))
 
 end R5_A_ConstructorElim

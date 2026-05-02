@@ -21,14 +21,14 @@ def Dup (L: FirstOrder.Language): FirstOrder.Language :=
     Functions l := L.Functions l ⊕ L.Functions l
     Relations l := L.Relations l ⊕ L.Relations l
   }
-namespace Dup
-def lift {L L' : FirstOrder.Language} (ϕ: L →ᴸ L'): L →ᴸ L'.Dup := {
+namespace LHom
+def dupL {L L' : FirstOrder.Language} (ϕ: L →ᴸ L'): L →ᴸ L'.Dup := {
   onFunction _ f := Sum.inl (ϕ.onFunction f)
   onRelation _ R := Sum.inl (ϕ.onRelation R)
 }
-def liftR {L L' : FirstOrder.Language} (ϕ: L →ᴸ L'): L →ᴸ L'.Dup := {
+def dupR {L L' : FirstOrder.Language} (ϕ: L →ᴸ L'): L →ᴸ L'.Dup := {
   onFunction _ f := Sum.inr (ϕ.onFunction f)
   onRelation _ R := Sum.inr (ϕ.onRelation R)
 }
-end Dup
+end LHom
 end FirstOrder.Language

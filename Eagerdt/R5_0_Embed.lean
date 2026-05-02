@@ -12,9 +12,9 @@ variable (φ ψ : G.Formula α)
 variable (Γ : G.Theory)
 variable {M: Type w}
 
-def lift_lhom (ϕ: (QF_DT.Language G) →ᴸ L) := (ϕ |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift)
+def lift_lhom (ϕ: (QF_DT.Language G) →ᴸ L) := ϕ.dupL.anf
 
-def lift_theory := (FirstOrder.Language.LHom.id L |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift).onTheory
+def lift_theory := (FirstOrder.Language.LHom.id L).dupL.anf.onTheory
 
 theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Dup.Anf.Structure M,
@@ -23,7 +23,7 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := by
   let lhom : L →ᴸ L.Dup.Anf :=
-    FirstOrder.Language.LHom.id L |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift
+    (FirstOrder.Language.LHom.id L).dupL.anf
   have hinj : FirstOrder.Language.LHom.Injective lhom := by
     constructor <;> intro n f g h <;> exact Sum.inl_injective (Sum.inl_injective h)
   have reduct_eq : ∀ (S : L.Dup.Anf.Structure M),
@@ -31,7 +31,7 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
       @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L ϕ M
         (@FirstOrder.Language.LHom.reduct L L.Dup.Anf lhom M S) := fun S => by
     ext n f xs <;> simp [FirstOrder.Language.LHom.reduct, lift_lhom, lhom,
-      FirstOrder.Language.Anf.lift, FirstOrder.Language.Dup.lift, FirstOrder.Language.LHom.id]
+      FirstOrder.Language.LHom.anf, FirstOrder.Language.LHom.dupL, FirstOrder.Language.LHom.id]
   constructor
   · rintro ⟨struct_anf, hcd, hsat⟩
     letI : L.Dup.Anf.Structure M := struct_anf

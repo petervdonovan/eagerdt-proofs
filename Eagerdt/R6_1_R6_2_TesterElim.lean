@@ -11,13 +11,13 @@ variable {β : Type v}
 variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
 variable (Γ : L.Dup.Anf.Theory)
-variable (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf)
+variable (ϕ: (QF_DT.Language G) →ᴸ L)
 variable {M: Type w}
 
 def involvesTestersFlatSentence (γ: L.Dup.Anf.Sentence): Prop :=
   match γ with
   | .equal _const t => match t with
-    | @FirstOrder.Language.func _ _ 1 f _ => ∃ f': QF_DT.Selector G, ϕ.onFunction (.inr f') = f
+    | @FirstOrder.Language.func _ _ 1 f _ => ∃ f': QF_DT.Selector G, ϕ.dupL.anf.onFunction (.inr f') = f
     | _ => False
   | _ => False
 
@@ -30,18 +30,18 @@ def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
 theorem testerElimination: ¬ involvesTesters ϕ Γ := sorry
 
-theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
+theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ ∧ Freeness.infinitelyAcyclic ϕ struct ∧ struct ⊨ rewrite Γ) ↔
+    struct.containsDatatypes ϕ.dupL.anf ∧ Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
+    struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ)
   := sorry
 
-theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
+theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
     (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
-      struct.containsDatatypes ϕ ∧ Freeness.infinitelyAcyclic ϕ struct ∧ struct ⊨ rewrite Γ) ↔
+      struct.containsDatatypes ϕ.dupL.anf ∧ Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ rewrite Γ) ↔
     (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
-      struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
+      struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) :=
   exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiability Γ ϕ))
 
 end R6_1_6_2_TesterElim

@@ -34,7 +34,7 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
   := by
   classical
   let ϕ' := R5_0_Embed.lift_lhom ϕ
-  let ϕA := FirstOrder.Language.Anf.lift ϕ
+  let ϕA := ϕ.anf
   let Γembed := R5_0_Embed.lift_theory Γ
   let Γconstructor_elim := R5_A_ConstructorElim.rewrite Γembed
   let Γselector_elim := R5_B_SelectorElim.rewrite Γconstructor_elim
@@ -45,13 +45,13 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
       (∃ struct: L.Anf.Structure M, struct ⊨ Γacyclic) ↔
       (∃ struct: L.Anf.Structure M,
         Freeness.acyclicToDepthK (R6_3_Acyclicality.relevantConstants Γreduct) struct ∧ struct ⊨ Γreduct) :=
-    R6_3_Acyclicality.strongEquisatisfiabilityForRewrite Γreduct ϕA
+    R6_3_Acyclicality.strongEquisatisfiabilityForRewrite Γreduct ϕ
   have acyclic_finite :
       (∃ struct: L.Anf.Structure M,
         Freeness.acyclicToDepthK (R6_3_Acyclicality.relevantConstants Γreduct) struct ∧ struct ⊨ Γreduct) ↔
       (∃ struct: L.Anf.Structure M,
         Freeness.infinitelyAcyclic ϕA struct ∧ struct ⊨ Γreduct) :=
-    R6_3_Acyclicality.strongEquisatisfiabilityForFiniteAcyclicality Γreduct ϕA
+    R6_3_Acyclicality.strongEquisatisfiabilityForFiniteAcyclicality Γreduct ϕ
   have reduct :
       (∃ struct: L.Anf.Structure M,
         Freeness.infinitelyAcyclic ϕA struct ∧ struct ⊨ Γreduct) ↔
@@ -63,25 +63,25 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
         Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) ↔
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) :=
-    R6_2_2_Reduct.strongEquisatisfiabilityNoEmbedding Γtester_elim ϕ'
+    R6_2_2_Reduct.strongEquisatisfiabilityNoEmbedding Γtester_elim ϕ
   have tester_elim :
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) ↔
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γselector_elim) :=
-    R6_1_6_2_TesterElim.strongEquisatisfiability Γselector_elim ϕ'
+    R6_1_6_2_TesterElim.strongEquisatisfiability Γselector_elim ϕ
   have selector_elim :
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γselector_elim) ↔
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γconstructor_elim) :=
-    R5_B_SelectorElim.strongEquisatisfiability Γconstructor_elim ϕ'
+    R5_B_SelectorElim.strongEquisatisfiability Γconstructor_elim ϕ
   have constructor_elim :
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γconstructor_elim) ↔
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γembed) :=
-    R5_A_ConstructorElim.strongEquisatisfiability Γembed ϕ'
+    R5_A_ConstructorElim.strongEquisatisfiability Γembed ϕ
   have embed_equiv :
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γembed) ↔
