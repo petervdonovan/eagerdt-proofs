@@ -711,10 +711,10 @@ theorem strongEquisatisfiability
 
 theorem equisatisfiability
   (Γ: L.Theory):
-    (∃ (M1: Type w) (_: Nonempty M1) (struct': L.Anf.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct' : L.Anf.Structure M,
       struct' ⊨ ⋃ γ ∈ Γ, rewrite_sentence γ) ↔
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Structure M,
       struct ⊨ Γ) :=
-  exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiability Γ))
+  exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ
 
 end Anf

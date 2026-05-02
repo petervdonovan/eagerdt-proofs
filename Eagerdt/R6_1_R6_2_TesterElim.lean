@@ -38,10 +38,10 @@ theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) 
   := sorry
 
 theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       struct.containsDatatypes ϕ.dupL.anf ∧ Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ rewrite Γ) ↔
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) :=
-  exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiability Γ ϕ))
+  exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ
 
 end R6_1_6_2_TesterElim

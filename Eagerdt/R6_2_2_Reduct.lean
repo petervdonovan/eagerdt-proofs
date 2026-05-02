@@ -35,17 +35,17 @@ theorem strongEquisatisfiabilityForReduct (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Lan
   := sorry
 
 theorem equisatisfiabilityNoEmbedding (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ) ↔
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       struct.containsDatatypes ϕ.dupL.anf ∧ Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ) :=
-  exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiabilityNoEmbedding Γ ϕ))
+  exists_congr fun _ => exists_congr fun _ => strongEquisatisfiabilityNoEmbedding Γ ϕ
 
 theorem equisatisfiabilityForReduct (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Anf.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M,
       Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite Γ) ↔
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ) :=
-  exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiabilityForReduct Γ ϕ))
+  exists_congr fun _ => exists_congr fun _ => strongEquisatisfiabilityForReduct Γ ϕ
 
 end R6_2_2_Reduct

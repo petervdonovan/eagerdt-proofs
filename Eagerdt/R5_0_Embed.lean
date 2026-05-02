@@ -52,11 +52,11 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
       rintro γ' ⟨γ, hγ, rfl⟩
       exact (Reduct.same_carrier_satisfiability lhom γ).mpr (hreduct.symm ▸ hsat γ hγ)
 
-theorem equisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
+theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       struct.containsDatatypes (lift_lhom ϕ) ∧ struct ⊨ lift_theory Γ) ↔
-    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Structure M),
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Structure M,
       struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
-  exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiability Γ ϕ))
+  exists_congr fun _ => exists_congr fun hM => haveI := hM; strongEquisatisfiability Γ ϕ
 
 end R5_0_Embed
