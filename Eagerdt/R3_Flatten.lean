@@ -12,6 +12,9 @@ def lift {L L' : FirstOrder.Language} (ϕ: L →ᴸ L'): L →ᴸ L'.Anf := {
   onRelation _ R := Sum.inl (ϕ.onRelation R)
 }
 
+namespace LHom
+end LHom
+
 end Anf
 
 end FirstOrder.Language

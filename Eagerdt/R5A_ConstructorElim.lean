@@ -23,11 +23,18 @@ def involvesConstructorsFlatSentence (γ: L.Dup.Anf.Sentence): Prop :=
 def involvesConstructors (Γ: L.Dup.Anf.Theory): Prop :=
   ∃ γ ∈ Γ, involvesConstructorsFlatSentence ϕ γ
 
-def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Dup.Anf.Theory := sorry
+def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Dup.Anf.Theory :=
+  match γ with
+  | .equal _const t => match t with
+    | @FirstOrder.Language.func _ _ l f _ => {
+sorry
+    }
+    | _ => {γ}
+  | _ => {γ}
 
 def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
-theorem constructorElimination: ¬ involvesConstructors ϕ Γ := sorry
+theorem constructorElimination: ¬ involvesConstructors ϕ (rewrite Γ) := sorry
 
 theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
   (∃ struct: L.Dup.Anf.Structure M,
