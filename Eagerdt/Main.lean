@@ -28,7 +28,7 @@ def rewrite (Γ: L.Theory): L.Anf.Theory :=
   let Γacyclic := R6_3_Acyclicality.rewrite Γreduct
   Γacyclic
 
-theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem equisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Anf.Structure M, struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Structure M, struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := by
@@ -57,16 +57,16 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
         Freeness.infinitelyAcyclic ϕA struct ∧ struct ⊨ Γreduct) ↔
       (∃ struct: L.Dup.Anf.Structure M,
         Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) :=
-    R6_2_2_Reduct.equisatisfiabilityForReduct Γtester_elim ϕ'
+    R6_2_2_Reduct.equisatisfiabilityForReduct Γtester_elim ϕ
   have reduct_noemb :
       (∃ struct: L.Dup.Anf.Structure M,
-        Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γtester_elim) ↔
+        Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) ↔
       (∃ struct: L.Dup.Anf.Structure M,
-        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γtester_elim) :=
+        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) :=
     R6_2_2_Reduct.equisatisfiabilityNoEmbedding Γtester_elim ϕ'
   have tester_elim :
       (∃ struct: L.Dup.Anf.Structure M,
-        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic struct ∧ struct ⊨ Γtester_elim) ↔
+        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) ↔
       (∃ struct: L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γselector_elim) :=
     R6_1_6_2_TesterElim.equisatisfiability Γselector_elim ϕ'

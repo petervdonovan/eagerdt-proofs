@@ -36,4 +36,11 @@ theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := sorry
 
+theorem weakEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Dup.Anf):
+    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
+      struct.containsDatatypes ϕ ∧ struct ⊨ rewrite Γ) ↔
+    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
+      struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
+  exists_congr (fun _ => exists_congr (fun _ => equisatisfiability Γ ϕ))
+
 end R5_A_ConstructorElim

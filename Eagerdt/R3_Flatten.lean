@@ -711,4 +711,12 @@ theorem equisatisfiability
     exact (FirstOrder.Language.Theory.model_iff _).mp
       ((logicalEquivalenceInCorrespondingModel struct γ).mpr sat_γ) φ hφ'
 
+theorem weakEquisatisfiability
+  (Γ: L.Theory):
+    (∃ (M1: Type w) (_: Nonempty M1) (struct': L.Anf.Structure M),
+      struct' ⊨ ⋃ γ ∈ Γ, rewrite_sentence γ) ↔
+    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Structure M),
+      struct ⊨ Γ) :=
+  exists_congr (fun _ => exists_congr (fun _ => equisatisfiability Γ))
+
 end Anf

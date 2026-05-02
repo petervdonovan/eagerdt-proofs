@@ -36,4 +36,18 @@ theorem equisatisfiabilityForRewrite (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) 
     Freeness.acyclicToDepthK (relevantConstants Γ) struct ∧ struct ⊨ Γ)
   := sorry
 
+theorem weakEquisatisfiabilityForFiniteAcyclicality (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Anf):
+    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Anf.Structure M),
+      Freeness.acyclicToDepthK (relevantConstants Γ) struct ∧ struct ⊨ Γ) ↔
+    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Anf.Structure M),
+      Freeness.infinitelyAcyclic ϕ struct ∧ struct ⊨ Γ) :=
+  exists_congr (fun _ => exists_congr (fun _ => equisatisfiabilityForFiniteAcyclicality Γ ϕ))
+
+theorem weakEquisatisfiabilityForRewrite (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L.Anf):
+    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Anf.Structure M),
+      struct ⊨ rewrite Γ) ↔
+    (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Anf.Structure M),
+      Freeness.acyclicToDepthK (relevantConstants Γ) struct ∧ struct ⊨ Γ) :=
+  exists_congr (fun _ => exists_congr (fun _ => equisatisfiabilityForRewrite Γ ϕ))
+
 end R6_3_Acyclicality

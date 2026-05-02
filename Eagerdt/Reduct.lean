@@ -55,14 +55,14 @@ noncomputable def expandAlong
   (ϕ : L →ᴸ L')
   (_: FirstOrder.Language.LHom.Injective ϕ)
   (M : Type*)
-  [hinhabited: Inhabited M]
+  [hinhabited: Nonempty M]
   [S : L.Structure M]: L'.Structure M := by
     refine {funMap := ?_, RelMap := ?_}
     . intro n f'
       by_cases h : ∃ f : L.Functions n, ϕ.onFunction f = f'
       · let f : L.Functions n := Classical.choose h
         exact Structure.funMap f
-      · exact fun _ => hinhabited.default
+      · exact fun _ => Classical.arbitrary _
     . intro n r'
       by_cases h : ∃ r : L.Relations n, ϕ.onRelation r = r'
       · let r : L.Relations n := Classical.choose h
@@ -72,7 +72,7 @@ noncomputable def expandAlong
 theorem reduct_expandAlong
     (hinjective: FirstOrder.Language.LHom.Injective ϕ)
     (M : Type*)
-    [hinhabited: Inhabited M]
+    [hinhabited: Nonempty M]
     [S : L.Structure M] :
     letI : L'.Structure M := (expandAlong ϕ hinjective M)
     ϕ.reduct M = S := by
@@ -100,9 +100,9 @@ theorem equisatisfiabilitySentence
   (ϕ : L →ᴸ L')
   (hinjective: FirstOrder.Language.LHom.Injective ϕ)
   (γ: L.Sentence):
-    (∃ (M: Type u) (_: Inhabited M), ∃ struct': L'.Structure M,
+    (∃ (M: Type u) (_: Nonempty M), ∃ struct': L'.Structure M,
       struct' ⊨ ϕ.onBoundedFormula γ) ↔
-    (∃ (M: Type u) (_: Inhabited M), ∃ struct: L.Structure M,
+    (∃ (M: Type u) (_: Nonempty M), ∃ struct: L.Structure M,
       struct ⊨ γ) := by
   constructor
   . intro hexists_m
@@ -121,9 +121,9 @@ theorem equisatisfiability
   (ϕ : L →ᴸ L')
   (hinjective: FirstOrder.Language.LHom.Injective ϕ)
   (Γ: L.Theory):
-    (∃ (M: Type u) (_: Inhabited M), ∃ struct': L'.Structure M,
+    (∃ (M: Type u) (_: Nonempty M), ∃ struct': L'.Structure M,
       struct' ⊨ ϕ.onTheory Γ) ↔
-    (∃ (M: Type u) (_: Inhabited M), ∃ struct: L.Structure M,
+    (∃ (M: Type u) (_: Nonempty M), ∃ struct: L.Structure M,
       struct ⊨ Γ) := by
   constructor
   . intro hexists_m
