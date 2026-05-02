@@ -661,7 +661,7 @@ lemma model2AnfModel_anfModel2Model
     rwa [heq, Reduct.same_carrier_satisfiability canonicalEmbedding f.all] at sat
 
 
-theorem equisatisfiability_sentence
+theorem strongEquisatisfiability_sentence
   (γ: L.Sentence):
     (∃ struct': L.Anf.Structure M,
       struct' ⊨ (rewrite_sentence γ)) ↔
@@ -680,7 +680,7 @@ theorem equisatisfiability_sentence
     refine ⟨ struct', ?_ ⟩
     exact (logicalEquivalenceInCorrespondingModel struct γ).mpr sat
 
-theorem equisatisfiability
+theorem strongEquisatisfiability
   (Γ: L.Theory):
     (∃ struct': L.Anf.Structure M,
       struct' ⊨ ⋃ γ ∈ Γ, rewrite_sentence γ) ↔
@@ -711,12 +711,12 @@ theorem equisatisfiability
     exact (FirstOrder.Language.Theory.model_iff _).mp
       ((logicalEquivalenceInCorrespondingModel struct γ).mpr sat_γ) φ hφ'
 
-theorem weakEquisatisfiability
+theorem equisatisfiability
   (Γ: L.Theory):
     (∃ (M1: Type w) (_: Nonempty M1) (struct': L.Anf.Structure M),
       struct' ⊨ ⋃ γ ∈ Γ, rewrite_sentence γ) ↔
     (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Structure M),
       struct ⊨ Γ) :=
-  exists_congr (fun _ => exists_congr (fun _ => equisatisfiability Γ))
+  exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiability Γ))
 
 end Anf

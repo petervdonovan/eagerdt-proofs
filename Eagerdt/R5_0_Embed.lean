@@ -16,7 +16,7 @@ def lift_lhom (ϕ: (QF_DT.Language G) →ᴸ L) := (ϕ |> FirstOrder.Language.Du
 
 def lift_theory := (FirstOrder.Language.LHom.id L |> FirstOrder.Language.Dup.lift |> FirstOrder.Language.Anf.lift).onTheory
 
-theorem equisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Dup.Anf.Structure M,
     struct.containsDatatypes (lift_lhom ϕ) ∧ struct ⊨ lift_theory Γ) ↔
   (∃ struct: L.Structure M,
@@ -52,11 +52,11 @@ theorem equisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) �
       rintro γ' ⟨γ, hγ, rfl⟩
       exact (Reduct.same_carrier_satisfiability lhom γ).mpr (hreduct.symm ▸ hsat γ hγ)
 
-theorem weakEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem equisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
     (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Dup.Anf.Structure M),
       struct.containsDatatypes (lift_lhom ϕ) ∧ struct ⊨ lift_theory Γ) ↔
     (∃ (M1: Type w) (_: Nonempty M1) (struct: L.Structure M),
       struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
-  exists_congr (fun _ => exists_congr (fun _ => equisatisfiability Γ ϕ))
+  exists_congr (fun _ => exists_congr (fun _ => strongEquisatisfiability Γ ϕ))
 
 end R5_0_Embed

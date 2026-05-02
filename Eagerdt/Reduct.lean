@@ -96,7 +96,7 @@ theorem reduct_expandAlong
       exact Classical.choose_spec h
     simp [hchoose]
 
-theorem equisatisfiabilitySentence
+theorem strongEquisatisfiabilitySentence
   (ϕ : L →ᴸ L')
   (hinjective: FirstOrder.Language.LHom.Injective ϕ)
   (γ: L.Sentence):
@@ -117,7 +117,7 @@ theorem equisatisfiabilitySentence
     simp [←hreduct] at sat
     exact (same_carrier_satisfiability ϕ γ).mpr sat
 
-theorem equisatisfiability
+theorem strongEquisatisfiability
   (ϕ : L →ᴸ L')
   (hinjective: FirstOrder.Language.LHom.Injective ϕ)
   (Γ: L.Theory):
