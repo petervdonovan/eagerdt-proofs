@@ -65,4 +65,8 @@ def models_imp_dupModels :=
   (∀ (M: Type w) (struct: L.Dup.Anf.Structure M),
     (struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) →
     copyLeftToRight struct ⊨ Γ)
+
+lemma copyLeftToRight_idempotent (struct: L.Dup.Anf.Structure M) :
+    copyLeftToRight (copyLeftToRight struct) = copyLeftToRight struct := by
+  ext n f xs <;> cases n <;> rfl
 end Dup
