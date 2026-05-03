@@ -9,64 +9,59 @@ variable {α : Type u}
 variable {β : Type v}
 variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
-variable (Γ : L.Dup.Anf.Theory)
+variable (Γ : L.Anf.Dup.Theory)
 variable (ϕ: (QF_DT.Language G) →ᴸ L)
 variable {M: Type w}
 
-def copyLeftToRight (struct: L.Dup.Anf.Structure M): L.Dup.Anf.Structure M := {
-  funMap {n} f xs :=
-    match n with
-    | .zero =>
-      match f with
-      | .inl (.inl f') => struct.funMap (.inl (.inl f')) xs  -- left copy: unchanged
-      | .inl (.inr f') => struct.funMap (.inl (.inl f')) xs  -- right copy: use left
-      | .inr t         => struct.funMap ((.inr t : L.Dup.Anf.Functions 0)) xs  -- ANF constant: unchanged
-    | .succ _ =>
-      match f with
-      | .inl (.inl f') => struct.funMap (.inl (.inl f')) xs  -- left copy: unchanged
-      | .inl (.inr f') => struct.funMap (.inl (.inl f')) xs  -- right copy: use left
-      | .inr f         => by contradiction
+def copyLeftToRight (struct: L.Anf.Dup.Structure M): L.Anf.Dup.Structure M := {
+  funMap {_} f xs :=
+    match f with
+    | .inl f' => struct.funMap (.inl f') xs  -- left copy: unchanged
+    | .inr f' => struct.funMap (.inl f') xs  -- right copy: use left
   RelMap {_} R xs :=
     match R with
-    | .inl (.inl R') => struct.RelMap (.inl (.inl R')) xs  -- left copy: unchanged
-    | .inl (.inr R') => struct.RelMap (.inl (.inl R')) xs  -- right copy: use left
-    | .inr r         => by contradiction
+    | .inl R' => struct.RelMap (.inl R') xs  -- left copy: unchanged
+    | .inr R' => struct.RelMap (.inl R') xs  -- right copy: use left
 }
 
 @[simp]
-lemma copyLeftToRight_funMap_left (struct: L.Dup.Anf.Structure M)
-    {n: ℕ} (f: L.Functions n) (xs: Fin n → M) :
-    (copyLeftToRight struct).funMap (.inl (.inl f)) xs = struct.funMap (.inl (.inl f)) xs := by
-  cases n <;> rfl
+lemma copyLeftToRight_funMap_left (struct: L.Anf.Dup.Structure M)
+    {n: ℕ} (f: L.Anf.Functions n) (xs: Fin n → M) :
+    (copyLeftToRight struct).funMap (.inl f) xs = struct.funMap (.inl f) xs := rfl
 
 @[simp]
-lemma copyLeftToRight_funMap_right (struct: L.Dup.Anf.Structure M)
-    {n: ℕ} (f: L.Functions n) (xs: Fin n → M) :
-    (copyLeftToRight struct).funMap (.inl (.inr f)) xs = struct.funMap (.inl (.inl f)) xs := by
-  cases n <;> rfl
+lemma copyLeftToRight_funMap_right (struct: L.Anf.Dup.Structure M)
+    {n: ℕ} (f: L.Anf.Functions n) (xs: Fin n → M) :
+    (copyLeftToRight struct).funMap (.inr f) xs = struct.funMap (.inl f) xs := rfl
 
 @[simp]
-lemma copyLeftToRight_funMap_const (struct: L.Dup.Anf.Structure M)
-    (t: L.Dup.GroundTerm) (xs: Fin 0 → M) :
-    (copyLeftToRight struct).funMap ((.inr t : L.Dup.Anf.Functions 0)) xs =
-    struct.funMap ((.inr t : L.Dup.Anf.Functions 0)) xs := rfl
+lemma copyLeftToRight_funMap_left_const (struct: L.Anf.Dup.Structure M)
+    (t: L.GroundTerm) (xs: Fin 0 → M) :
+    (copyLeftToRight struct).funMap (.inl (.inr t : L.Anf.Functions 0)) xs =
+    struct.funMap (.inl (.inr t : L.Anf.Functions 0)) xs := rfl
 
 @[simp]
-lemma copyLeftToRight_relMap_left (struct: L.Dup.Anf.Structure M)
-    {n: ℕ} (R: L.Relations n) (xs: Fin n → M) :
-    (copyLeftToRight struct).RelMap (.inl (.inl R)) xs = struct.RelMap (.inl (.inl R)) xs := rfl
+lemma copyLeftToRight_funMap_right_const (struct: L.Anf.Dup.Structure M)
+    (t: L.GroundTerm) (xs: Fin 0 → M) :
+    (copyLeftToRight struct).funMap (.inr (.inr t : L.Anf.Functions 0)) xs =
+    struct.funMap (.inl (.inr t : L.Anf.Functions 0)) xs := rfl
 
 @[simp]
-lemma copyLeftToRight_relMap_right (struct: L.Dup.Anf.Structure M)
-    {n: ℕ} (R: L.Relations n) (xs: Fin n → M) :
-    (copyLeftToRight struct).RelMap (.inl (.inr R)) xs = struct.RelMap (.inl (.inl R)) xs := rfl
+lemma copyLeftToRight_relMap_left (struct: L.Anf.Dup.Structure M)
+    {n: ℕ} (R: L.Anf.Relations n) (xs: Fin n → M) :
+    (copyLeftToRight struct).RelMap (.inl R) xs = struct.RelMap (.inl R) xs := rfl
 
-def models_imp_dupModels :=
-  (∀ (M: Type w) (struct: L.Dup.Anf.Structure M),
-    (struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) →
-    copyLeftToRight struct ⊨ Γ)
+@[simp]
+lemma copyLeftToRight_relMap_right (struct: L.Anf.Dup.Structure M)
+    {n: ℕ} (R: L.Anf.Relations n) (xs: Fin n → M) :
+    (copyLeftToRight struct).RelMap (.inr R) xs = struct.RelMap (.inl R) xs := rfl
 
-lemma copyLeftToRight_idempotent (struct: L.Dup.Anf.Structure M) :
+def models_imp (Γ : L.Anf.Dup.Theory) (ϕ : (QF_DT.Language G) →ᴸ L) : Prop :=
+  ∀ (M: Type w) (struct: L.Anf.Dup.Structure M),
+    (struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ) →
+    copyLeftToRight struct ⊨ Γ
+
+lemma copyLeftToRight_idempotent (struct: L.Anf.Dup.Structure M) :
     copyLeftToRight (copyLeftToRight struct) = copyLeftToRight struct := by
-  ext n f xs <;> cases n <;> rfl
+  ext n f xs <;> cases f <;> rfl
 end Dup

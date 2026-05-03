@@ -10,31 +10,31 @@ variable {α : Type u}
 variable {β : Type v}
 variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
-variable (Γ : L.Dup.Anf.Theory)
+variable (Γ : L.Anf.Dup.Theory)
 variable (ϕ: (QF_DT.Language G) →ᴸ L)
 variable {M: Type w}
 
-def involvesConstructorsFlatTerm (t : L.Dup.Anf.Term α) : Prop :=
+def involvesConstructorsFlatTerm (t : L.Anf.Dup.Term α) : Prop :=
   match t with
-  | @FirstOrder.Language.func _ _ l f _ => ∃ f' : G.Functions l, ϕ.dupL.anf.onFunction (.inl f') = f
+  | @FirstOrder.Language.func _ _ l f _ => ∃ f' : G.Functions l, (ϕ.anf).dupL.onFunction (.inl f') = f
   | _ => False
 
-def involvesConstructorsFlatTerm' (t : L.Dup.Anf.Term α) : Prop :=
+def involvesConstructorsFlatTerm' (t : L.Anf.Dup.Term α) : Prop :=
   match t with
   | @FirstOrder.Language.func _ _ l (.inl (.inl f)) _ => ∃ f' : G.Functions l, ϕ.onFunction (.inl f') = f
   | _ => False
 
-def involvesConstructorsFlatSentence (γ: L.Dup.Anf.Sentence): Prop :=
+def involvesConstructorsFlatSentence (γ: L.Anf.Dup.Sentence): Prop :=
   match γ with
   | .equal _const t => involvesConstructorsFlatTerm ϕ t
   | _ => False
 
-def involvesConstructorsFlatSentence' (γ: L.Dup.Anf.Sentence): Prop :=
+def involvesConstructorsFlatSentence' (γ: L.Anf.Dup.Sentence): Prop :=
   match γ with
   | .equal _const t => involvesConstructorsFlatTerm' ϕ t
   | _ => False
 
-lemma involvesConstructorsFlatTerm_equiv (t : L.Dup.Anf.Term l) :
+lemma involvesConstructorsFlatTerm_equiv (t : L.Anf.Dup.Term l) :
     involvesConstructorsFlatTerm ϕ t ↔
       involvesConstructorsFlatTerm' ϕ t := by
   cases t with
@@ -74,7 +74,7 @@ lemma involvesConstructorsFlatTerm_equiv (t : L.Dup.Anf.Term l) :
               FirstOrder.Language.LHom.anf]
 
 
-lemma involvesConstructorsFlatSentence_equiv (γ: L.Dup.Anf.Sentence):
+lemma involvesConstructorsFlatSentence_equiv (γ: L.Anf.Dup.Sentence):
   involvesConstructorsFlatSentence ϕ γ ↔ involvesConstructorsFlatSentence' ϕ γ := by
   cases γ with
   | falsum =>
@@ -88,7 +88,7 @@ lemma involvesConstructorsFlatSentence_equiv (γ: L.Dup.Anf.Sentence):
   | all f => simp [involvesConstructorsFlatSentence,
     involvesConstructorsFlatSentence']
 
-def involvesConstructors (Γ: L.Dup.Anf.Theory): Prop :=
+def involvesConstructors (Γ: L.Anf.Dup.Theory): Prop :=
   ∃ γ ∈ Γ, involvesConstructorsFlatSentence ϕ γ
 
 noncomputable def constructorPreimage?
@@ -101,35 +101,35 @@ noncomputable def constructorPreimage?
 
 noncomputable def rewriteSentence
     (ϕ : (QF_DT.Language G) →ᴸ L)
-    (γ : L.Dup.Anf.Sentence) : L.Dup.Anf.Theory :=
+    (γ : L.Anf.Dup.Sentence) : L.Anf.Dup.Theory :=
   match γ with
   | .equal const (.func (.inl (.inl f)) ts) =>
       match constructorPreimage? ϕ f with
       | some f' =>
           {
-            .rel (ϕ.dupL.anf.onRelation (QF_DT.embedTester ⟨_, f'⟩))
+            .rel ((ϕ.anf).dupL.onRelation (QF_DT.embedTester ⟨_, f'⟩))
               (fun _ => const),
-            .equal const (.func (ϕ.dupR.anf.onFunction (.inl f')) ts)
+            .equal const (.func ((ϕ.anf).dupR.onFunction (.inl f')) ts)
           } ∪
           { γ' | ∃ i : Fin _, γ' =
               .equal (ts i)
                 (.func
-                  (ϕ.dupR.anf.onFunction
+                  ((ϕ.anf).dupR.onFunction
                     (QF_DT.embedSelector ⟨_, f', i⟩))
                   (fun _ => const)) }
       | none => {γ}
   | _ => {γ}
 
-def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence ϕ γ
+def rewrite (Γ: L.Anf.Dup.Theory) := ⋃ γ ∈ Γ, rewriteSentence ϕ γ
 
 theorem constructorElimination: ¬ involvesConstructors ϕ (rewrite ϕ Γ) := sorry
 
 @[simp]
 lemma copyLeftToRight_funMap_dupR
-  (struct : L.Dup.Anf.Structure M)
+  (struct : L.Anf.Dup.Structure M)
   {n : ℕ} (f : (QF_DT.Language G).Functions n) (xs : Fin n → M) :
-  (Dup.copyLeftToRight struct).funMap (ϕ.dupR.anf.onFunction f) xs =
-    struct.funMap (ϕ.dupL.anf.onFunction f) xs := by
+  (Dup.copyLeftToRight struct).funMap ((ϕ.anf).dupR.onFunction f) xs =
+    struct.funMap ((ϕ.anf).dupL.onFunction f) xs := by
   simpa [FirstOrder.Language.LHom.dupR, FirstOrder.Language.LHom.dupL,
     FirstOrder.Language.LHom.anf] using
     (Dup.copyLeftToRight_funMap_right
@@ -137,25 +137,25 @@ lemma copyLeftToRight_funMap_dupR
 
 @[simp]
 lemma copyLeftToRight_relMap_dupR
-  (struct : L.Dup.Anf.Structure M)
+  (struct : L.Anf.Dup.Structure M)
   {n : ℕ} (R : (QF_DT.Language G).Relations n) (xs : Fin n → M) :
-  (Dup.copyLeftToRight struct).RelMap (ϕ.dupR.anf.onRelation R) xs =
-    struct.RelMap (ϕ.dupL.anf.onRelation R) xs := by
+  (Dup.copyLeftToRight struct).RelMap ((ϕ.anf).dupR.onRelation R) xs =
+    struct.RelMap ((ϕ.anf).dupL.onRelation R) xs := by
   simpa [FirstOrder.Language.LHom.dupR, FirstOrder.Language.LHom.dupL,
     FirstOrder.Language.LHom.anf] using
     (Dup.copyLeftToRight_relMap_right
       (struct := struct) (R := ϕ.onRelation R) (xs := xs))
 
 lemma copyLeftToRight_containsDatatypes
-  (struct : L.Dup.Anf.Structure M)
-  (hleft : struct.containsDatatypes ϕ.dupL.anf) :
-  (Dup.copyLeftToRight struct).containsDatatypes ϕ.dupL.anf := by
+  (struct : L.Anf.Dup.Structure M)
+  (hleft : struct.containsDatatypes (ϕ.anf).dupL) :
+  (Dup.copyLeftToRight struct).containsDatatypes (ϕ.anf).dupL := by
   classical
   have hreduct :
-      @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Dup.Anf
-        (ϕ.dupL.anf) M (Dup.copyLeftToRight struct) =
-      @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Dup.Anf
-        (ϕ.dupL.anf) M struct := by
+      @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Anf.Dup
+        ((ϕ.anf).dupL) M (Dup.copyLeftToRight struct) =
+      @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Anf.Dup
+        ((ϕ.anf).dupL) M struct := by
     ext n f xs <;>
       cases n <;>
       simp [FirstOrder.Language.LHom.reduct, FirstOrder.Language.LHom.dupL,
@@ -165,36 +165,25 @@ lemma copyLeftToRight_containsDatatypes
 
 @[simp]
 lemma copyLeftToRight_realize_dupR
-  (struct : L.Dup.Anf.Structure M)
+  (struct : L.Anf.Dup.Structure M)
   {n : ℕ} (f : (QF_DT.Language G).Functions n)
-  (ts : Fin n → L.Dup.Anf.Term (Empty ⊕ Fin 0)) :
+  (ts : Fin n → L.Anf.Dup.Term (Empty ⊕ Fin 0)) :
   FirstOrder.Language.Structure.realize (struct := Dup.copyLeftToRight struct)
-      (v := default) (.func (ϕ.dupR.anf.onFunction f) ts) =
+      (v := default) (.func ((ϕ.anf).dupR.onFunction f) ts) =
     FirstOrder.Language.Structure.realize (struct := Dup.copyLeftToRight struct)
-      (v := default) (.func (ϕ.dupL.anf.onFunction f) ts) := by
+      (v := default) (.func ((ϕ.anf).dupL.onFunction f) ts) := by
   unfold FirstOrder.Language.Structure.realize
   simp [FirstOrder.Language.Term.realize, FirstOrder.Language.LHom.dupL,
     FirstOrder.Language.LHom.dupR, FirstOrder.Language.LHom.anf]
-  have hright := Dup.copyLeftToRight_funMap_right (struct := struct)
-    (f := ϕ.onFunction f)
-    (xs := fun i =>
-      @FirstOrder.Language.Term.realize L.Dup.Anf M (Dup.copyLeftToRight struct)
-        (Empty ⊕ Fin 0) default (ts i))
-  have hleft := Dup.copyLeftToRight_funMap_left (struct := struct)
-    (f := ϕ.onFunction f)
-    (xs := fun i =>
-      @FirstOrder.Language.Term.realize L.Dup.Anf M (Dup.copyLeftToRight struct)
-        (Empty ⊕ Fin 0) default (ts i))
-  exact hright.trans hleft.symm
 
 @[simp]
 lemma copyLeftToRight_models_dupR_eq
-  (struct : L.Dup.Anf.Structure M)
-  (const : L.Dup.Anf.Term (Empty ⊕ Fin 0))
+  (struct : L.Anf.Dup.Structure M)
+  (const : L.Anf.Dup.Term (Empty ⊕ Fin 0))
   {n : ℕ} (f : (QF_DT.Language G).Functions n)
-  (ts : Fin n → L.Dup.Anf.Term (Empty ⊕ Fin 0)) :
-  (Dup.copyLeftToRight struct ⊨ .equal const (.func (ϕ.dupR.anf.onFunction f) ts)) ↔
-    Dup.copyLeftToRight struct ⊨ .equal const (.func (ϕ.dupL.anf.onFunction f) ts) := by
+  (ts : Fin n → L.Anf.Dup.Term (Empty ⊕ Fin 0)) :
+  (Dup.copyLeftToRight struct ⊨ .equal const (.func ((ϕ.anf).dupR.onFunction f) ts)) ↔
+    Dup.copyLeftToRight struct ⊨ .equal const (.func ((ϕ.anf).dupL.onFunction f) ts) := by
   classical
   cases n <;>
     simp [FirstOrder.Language.Sentence.Realize, FirstOrder.Language.Formula.Realize,
@@ -203,12 +192,12 @@ lemma copyLeftToRight_models_dupR_eq
       FirstOrder.Language.LHom.anf, Dup.copyLeftToRight, Anf.Empty0Vars]
 
 theorem copied_model_rewriteSentence_constructor_iff
-  (struct : L.Dup.Anf.Structure M)
-  (hleft : struct.containsDatatypes ϕ.dupL.anf)
+  (struct : L.Anf.Dup.Structure M)
+  (hleft : struct.containsDatatypes (ϕ.anf).dupL)
   {l : Nat}
-  (const : L.Dup.Anf.Term (Empty ⊕ Fin 0))
+  (const : L.Anf.Dup.Term (Empty ⊕ Fin 0))
   (f : L.Functions l)
-  (ts : Fin l → L.Dup.Anf.Term (Empty ⊕ Fin 0))
+  (ts : Fin l → L.Anf.Dup.Term (Empty ⊕ Fin 0))
   (f' : G.Functions l)
   (hpre : constructorPreimage? ϕ f = some f') :
   (Dup.copyLeftToRight struct ⊨
@@ -237,9 +226,9 @@ theorem copied_model_rewriteSentence_constructor_iff
     . sorry
 
 theorem copied_model_rewriteSentence_iff
-  (struct : L.Dup.Anf.Structure M)
-  (hleft : struct.containsDatatypes ϕ.dupL.anf)
-  (γ : L.Dup.Anf.Sentence) :
+  (struct : L.Anf.Dup.Structure M)
+  (hleft : struct.containsDatatypes (ϕ.anf).dupL)
+  (γ : L.Anf.Dup.Sentence) :
   (Dup.copyLeftToRight struct ⊨ rewriteSentence ϕ γ) ↔
     Dup.copyLeftToRight struct ⊨ γ := by
   classical
@@ -274,11 +263,11 @@ theorem copied_model_rewriteSentence_iff
             simp [rewriteSentence]
 
 theorem copied_model_rewrite_iff
-  (struct : L.Dup.Anf.Structure M)
-  (hleft : struct.containsDatatypes ϕ.dupL.anf) :
+  (struct : L.Anf.Dup.Structure M)
+  (hleft : struct.containsDatatypes (ϕ.anf).dupL) :
   (Dup.copyLeftToRight struct ⊨ rewrite ϕ Γ) ↔ Dup.copyLeftToRight struct ⊨ Γ := by
   classical
-  letI : L.Dup.Anf.Structure M := Dup.copyLeftToRight struct
+  letI : L.Anf.Dup.Structure M := Dup.copyLeftToRight struct
   constructor
   · intro h
     have h' :=
@@ -302,8 +291,8 @@ theorem copied_model_rewrite_iff
         (struct := struct) (hleft := hleft) γ0).2 (h' γ0 hγ0)
     exact (FirstOrder.Language.Theory.model_iff (T := rewriteSentence ϕ γ0)).1 hrewrite _ hγ'
 
-theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-  Dup.models_imp_dupModels Γ ϕ → Dup.models_imp_dupModels (rewrite ϕ Γ) ϕ := by
+theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+  Dup.models_imp Γ ϕ → Dup.models_imp (rewrite ϕ Γ) ϕ := by
   intro hconsistent M struct h
   rcases h with ⟨hleft, hsat⟩
   -- Goal: copyLeftToRight struct ⊨ rewrite ϕ Γ
@@ -320,18 +309,18 @@ theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Dup.Anf.Theory) (ϕ: (Q
     (struct := struct) (hleft := hleft)
   exact hrew.2 hcopyΓ'
 
-theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp_dupModels.{w} Γ ϕ):
-  (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite ϕ Γ) ↔
-  (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ)
+theorem strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp.{w} Γ ϕ):
+  (∃ struct: L.Anf.Dup.Structure M,
+    struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ rewrite ϕ Γ) ↔
+  (∃ struct: L.Anf.Dup.Structure M,
+    struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ)
   := by
-  have hconsistent' : Dup.models_imp_dupModels Γ ϕ := by
+  have hconsistent' : Dup.models_imp Γ ϕ := by
     intro M struct h
     exact hconsistent (M := M) (struct := struct) h
   constructor
   · rintro ⟨struct, hleft, hsat⟩
-    have hconsistent' : Dup.models_imp_dupModels (rewrite ϕ Γ) ϕ :=
+    have hconsistent' : Dup.models_imp (rewrite ϕ Γ) ϕ :=
       preserves_consistentLhs_imp_consistentRhs (Γ := Γ) (ϕ := ϕ) hconsistent
     have hcopyrewrite : Dup.copyLeftToRight struct ⊨ rewrite ϕ Γ :=
       hconsistent' _ _ ⟨hleft, hsat⟩
@@ -351,11 +340,11 @@ theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) 
       copyLeftToRight_containsDatatypes (ϕ := ϕ) (struct := struct) hleft,
       hcopyrewrite⟩
 
-theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp_dupModels.{w} Γ ϕ):
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-      struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite ϕ Γ) ↔
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-      struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) :=
+theorem equisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp.{w} Γ ϕ):
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+      struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ rewrite ϕ Γ) ↔
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+      struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ hconsistent
 
 end R5_A_ConstructorElim

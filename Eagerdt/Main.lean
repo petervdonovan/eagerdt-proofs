@@ -1,6 +1,7 @@
 import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
+import Eagerdt.Dup
 import Eagerdt.R5_0_Embed
 import Eagerdt.R5A_ConstructorElim
 import Eagerdt.R5B_SelectorElim
@@ -8,6 +9,7 @@ import Eagerdt.R6_1_R6_2_TesterElim
 import Eagerdt.R6_2_2_Reduct
 import Eagerdt.R6_3_Acyclicality
 import Eagerdt.Reduct
+
 
 namespace Main
 
@@ -40,11 +42,11 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   let Γtester_elim := R6_1_6_2_TesterElim.rewrite Γselector_elim
   let Γreduct := R6_2_2_Reduct.rewrite Γtester_elim
   let Γacyclic := R6_3_Acyclicality.rewrite Γreduct
-  have hconsistent_embed : Dup.models_imp_dupModels Γembed ϕ :=
-    R5_0_Embed.preserves_consistentLhs_imp_consistentRhs.{w} Γ ϕ
-  have hconsistent_constructor : Dup.models_imp_dupModels.{w} Γconstructor_elim ϕ :=
+  have hconsistent_embed : Dup.models_imp.{w} Γembed ϕ :=
+    R5_0_Embed.preserves_consistentLhs_imp_consistentRhs Γ ϕ
+  have hconsistent_constructor : Dup.models_imp.{w} Γconstructor_elim ϕ :=
     R5_A_ConstructorElim.preserves_consistentLhs_imp_consistentRhs Γembed ϕ hconsistent_embed
-  have hconsistent_selector : Dup.models_imp_dupModels.{w} Γselector_elim ϕ :=
+  have hconsistent_selector : Dup.models_imp.{w} Γselector_elim ϕ :=
     R5_B_SelectorElim.preserves_consistentLhs_imp_consistentRhs
       Γconstructor_elim ϕ hconsistent_constructor
   have acyclic_rewrite :
@@ -64,38 +66,38 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   have reduct :
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M,
         Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ Γreduct) ↔
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-        Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) :=
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+        Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧ struct ⊨ Γtester_elim) :=
     R6_2_2_Reduct.equisatisfiabilityForReduct Γtester_elim ϕ
   have reduct_noemb :
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-        Freeness.infinitelyAcyclic ϕ' struct ∧ struct ⊨ Γtester_elim) ↔
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ' struct ∧
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+        Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧ struct ⊨ Γtester_elim) ↔
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧
         struct ⊨ Γtester_elim) :=
     R6_2_2_Reduct.equisatisfiabilityNoEmbedding Γtester_elim ϕ
   have tester_elim :
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ' struct ∧
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧
         struct ⊨ Γtester_elim) ↔
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γselector_elim) :=
     R6_1_6_2_TesterElim.equisatisfiability Γselector_elim ϕ hconsistent_selector
   have selector_elim :
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γselector_elim) ↔
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γconstructor_elim) :=
     R5_B_SelectorElim.equisatisfiability Γconstructor_elim ϕ hconsistent_constructor
 
   have constructor_elim :
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γconstructor_elim) ↔
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γembed) :=
     R5_A_ConstructorElim.equisatisfiability Γembed ϕ hconsistent_embed
   have embed_equiv :
-      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
+      (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γembed) ↔
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Structure M,
         struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=

@@ -1,8 +1,9 @@
 name = "eagerdt"
-defaultTargets = []
+defaultTargets = ["Main"]
 
 [[lean_lib]]
-name = "Eagerdt"
+name = "Main"
+srcDir = "Eagerdt"
 
 [[require]]
 name = "mathlib"

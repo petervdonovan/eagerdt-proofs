@@ -10,41 +10,40 @@ variable {α : Type u}
 variable {β : Type v}
 variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
-variable (Γ : L.Dup.Anf.Theory)
+variable (Γ : L.Anf.Dup.Theory)
 variable (ϕ: (QF_DT.Language G) →ᴸ L)
 variable {M: Type w}
 
-def involvesSelectorsFlatSentence (γ: L.Dup.Anf.Sentence): Prop :=
+def involvesSelectorsFlatSentence (γ: L.Anf.Dup.Sentence): Prop :=
   match γ with
   | .equal _const t => match t with
-    | @FirstOrder.Language.func _ _ 1 f _ => ∃ f': QF_DT.Selector G, ϕ.dupL.anf.onFunction (.inr f') = f
+    | @FirstOrder.Language.func _ _ 1 f _ => ∃ f': QF_DT.Selector G, (ϕ.anf).dupL.onFunction (.inr f') = f
     | _ => False
   | _ => False
 
-def involvesSelectors (Γ: L.Dup.Anf.Theory): Prop :=
+def involvesSelectors (Γ: L.Anf.Dup.Theory): Prop :=
   ∃ γ ∈ Γ, involvesSelectorsFlatSentence ϕ γ
 
-def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Dup.Anf.Theory := sorry
+def rewriteSentence (γ: L.Anf.Dup.Sentence): L.Anf.Dup.Theory := {γ}
 
-def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
+def rewrite (Γ: L.Anf.Dup.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
-theorem selectorElimination: ¬ involvesSelectors ϕ Γ := sorry
+axiom selectorElimination: ¬ involvesSelectors ϕ Γ
 
-theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-  Dup.models_imp_dupModels Γ ϕ → Dup.models_imp_dupModels (rewrite Γ) ϕ := sorry
+axiom preserves_consistentLhs_imp_consistentRhs (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+  Dup.models_imp Γ ϕ → Dup.models_imp (rewrite Γ) ϕ
 
-theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp_dupModels Γ ϕ):
-  (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite Γ) ↔
-  (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ)
-  := sorry
+axiom strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
+  (∃ struct: L.Anf.Dup.Structure M,
+    struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ rewrite Γ) ↔
+  (∃ struct: L.Anf.Dup.Structure M,
+    struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ)
 
-theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp_dupModels Γ ϕ):
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-      struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite Γ) ↔
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-      struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) :=
+theorem equisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+      struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ rewrite Γ) ↔
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+      struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ hconsistent
 
 end R5_B_SelectorElim

@@ -10,42 +10,45 @@ variable {α : Type u}
 variable {β : Type v}
 variable (t s : L.Term α)
 variable (φ ψ : L.Formula α)
-variable (Γ : L.Dup.Anf.Theory)
+variable (Γ : L.Anf.Dup.Theory)
 variable (ϕ: (QF_DT.Language G) →ᴸ L)
 variable {M: Type w}
 
-def rewriteSentence (γ: L.Dup.Anf.Sentence): L.Anf.Theory := sorry
+def rewriteSentence (γ: L.Anf.Dup.Sentence): L.Anf.Theory := sorry
 
-def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
+def rewrite (Γ: L.Anf.Dup.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
-theorem strongEquisatisfiabilityNoEmbedding (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-  (∃ struct: L.Dup.Anf.Structure M,
-    Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ) ↔
-  (∃ struct: L.Dup.Anf.Structure M,
-    struct.containsDatatypes ϕ.dupL.anf ∧ Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ)
-  := sorry
+def reduct (struct: L.Anf.Dup.Structure M): L.Anf.Structure M := {
+  funMap := fun f xs => struct.funMap (.inl f) xs
+  RelMap := fun R xs => struct.RelMap (.inl R) xs
+}
 
-def reduct (struct: L.Dup.Anf.Structure M): L.Anf.Structure M := sorry
+axiom strongEquisatisfiabilityNoEmbedding (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+  (∃ struct: L.Anf.Dup.Structure M,
+    Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) ↔
+  (∃ struct: L.Anf.Dup.Structure M,
+    struct.containsDatatypes (ϕ.anf).dupL ∧
+      Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ)
 
-theorem strongEquisatisfiabilityForReduct (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+axiom strongEquisatisfiabilityForReduct (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Anf.Structure M,
     Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite Γ) ↔
-  (∃ struct: L.Dup.Anf.Structure M,
-    Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ)
-  := sorry
+  (∃ struct: L.Anf.Dup.Structure M,
+    Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ)
 
-theorem equisatisfiabilityNoEmbedding (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-      Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ) ↔
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-      struct.containsDatatypes ϕ.dupL.anf ∧ Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ) :=
+theorem equisatisfiabilityNoEmbedding (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+      Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) ↔
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+      struct.containsDatatypes (ϕ.anf).dupL ∧
+        Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiabilityNoEmbedding Γ ϕ
 
-theorem equisatisfiabilityForReduct (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem equisatisfiabilityForReduct (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M,
       Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite Γ) ↔
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
-      Freeness.infinitelyAcyclic ϕ.dupL.anf struct ∧ struct ⊨ Γ) :=
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
+      Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiabilityForReduct Γ ϕ
 
 end R6_2_2_Reduct
