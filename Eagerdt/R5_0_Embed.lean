@@ -18,7 +18,35 @@ def lift_lhom (ϕ: (QF_DT.Language G) →ᴸ L) := ϕ.dupL.anf
 def lift_theory := (FirstOrder.Language.LHom.id L).dupL.anf.onTheory
 
 theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-  Dup.models_imp_dupModels.{w} (lift_theory Γ) ϕ := sorry
+  Dup.models_imp_dupModels.{w} (lift_theory Γ) ϕ := by
+  intro M struct h
+  rcases h with ⟨_, hsat⟩
+  let lhom : L →ᴸ L.Dup.Anf := (FirstOrder.Language.LHom.id L).dupL.anf
+  have hreduct :
+      @FirstOrder.Language.LHom.reduct L L.Dup.Anf lhom M (Dup.copyLeftToRight struct) =
+      @FirstOrder.Language.LHom.reduct L L.Dup.Anf lhom M struct := by
+    ext n f xs
+    · cases n <;>
+        simp [Dup.copyLeftToRight, FirstOrder.Language.LHom.reduct, lhom,
+          FirstOrder.Language.LHom.anf, FirstOrder.Language.LHom.dupL,
+          FirstOrder.Language.LHom.id]
+    · cases n <;>
+        simp [Dup.copyLeftToRight, FirstOrder.Language.LHom.reduct, lhom,
+          FirstOrder.Language.LHom.anf, FirstOrder.Language.LHom.dupL,
+          FirstOrder.Language.LHom.id]
+  rw [@FirstOrder.Language.Theory.model_iff] at hsat ⊢
+  intro γ hγ
+  rcases hγ with ⟨γ0, hγ0, rfl⟩
+  have hsat' : struct ⊨ lhom.onBoundedFormula γ0 := by
+    exact hsat _ ⟨γ0, hγ0, rfl⟩
+  have hred : (@FirstOrder.Language.LHom.reduct L L.Dup.Anf lhom M struct) ⊨ γ0 := by
+    letI : L.Dup.Anf.Structure M := struct
+    exact (Reduct.same_carrier_satisfiability lhom γ0).mp hsat'
+  have hred' :
+      (@FirstOrder.Language.LHom.reduct L L.Dup.Anf lhom M (Dup.copyLeftToRight struct)) ⊨ γ0 := by
+    simpa [hreduct] using hred
+  letI : L.Dup.Anf.Structure M := Dup.copyLeftToRight struct
+  exact (Reduct.same_carrier_satisfiability lhom γ0).mpr hred'
 
 theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Dup.Anf.Structure M,
