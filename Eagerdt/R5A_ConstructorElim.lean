@@ -1,6 +1,7 @@
 import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
+import Eagerdt.Dup
 
 namespace R5_A_ConstructorElim
 
@@ -90,38 +91,59 @@ lemma involvesConstructorsFlatSentence_equiv (γ: L.Dup.Anf.Sentence):
 def involvesConstructors (Γ: L.Dup.Anf.Theory): Prop :=
   ∃ γ ∈ Γ, involvesConstructorsFlatSentence ϕ γ
 
-noncomputable def rewriteSentence (ϕ: (QF_DT.Language G) →ᴸ L) (γ: L.Dup.Anf.Sentence): L.Dup.Anf.Theory :=
+noncomputable def constructorPreimage?
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    {l : Nat}
+    (f : L.Functions l) : Option (G.Functions l) := by
+  by_cases h : ∃ f' : G.Functions l, ϕ.onFunction (.inl f') = f
+  . exact some (Classical.choose h)
+  . exact none
+
+noncomputable def rewriteSentence
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (γ : L.Dup.Anf.Sentence) : L.Dup.Anf.Theory :=
   match γ with
-  | .equal const t => match t with
-    | @FirstOrder.Language.func _ _ l (f |> .inl |> .inl) ts => by
-      by_cases h: ∃ f': G.Functions l, ϕ.onFunction (.inl f') = f
-      . have f' := Classical.choose h
-        exact {
-          (.rel (QF_DT.embedTester ⟨ l, f' ⟩ |> ϕ.dupL.anf.onRelation) (λ _ ↦ const)),
-          (.equal const (.func (ϕ.dupR.anf.onFunction (.inl f')) ts))
-        } ∪ { γ' | ∃ i : Fin l, γ' = (
-          .equal (ts i) (.func (QF_DT.embedSelector ⟨ l, f', i ⟩ |> ϕ.dupR.anf.onFunction) (λ _ ↦ const))
-        ) }
-      . exact {γ}
-    | _ => {γ}
+  | .equal const (.func (.inl (.inl f)) ts) =>
+      match constructorPreimage? ϕ f with
+      | some f' =>
+          {
+            .rel (ϕ.dupL.anf.onRelation (QF_DT.embedTester ⟨_, f'⟩))
+              (fun _ => const),
+            .equal const (.func (ϕ.dupR.anf.onFunction (.inl f')) ts)
+          } ∪
+          { γ' | ∃ i : Fin _, γ' =
+              .equal (ts i)
+                (.func
+                  (ϕ.dupR.anf.onFunction
+                    (QF_DT.embedSelector ⟨_, f', i⟩))
+                  (fun _ => const)) }
+      | none => {γ}
   | _ => {γ}
 
 def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence ϕ γ
 
 theorem constructorElimination: ¬ involvesConstructors ϕ (rewrite ϕ Γ) := sorry
 
-theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem copied_model_rewrite_iff
+  (struct : L.Dup.Anf.Structure M)
+  (hleft : struct.containsDatatypes ϕ.dupL.anf) :
+  (Dup.copyLeftToRight struct ⊨ rewrite ϕ Γ) ↔ Dup.copyLeftToRight struct ⊨ Γ := sorry
+
+theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+  Dup.models_imp_dupModels Γ ϕ → Dup.models_imp_dupModels (rewrite ϕ Γ) ϕ := sorry
+
+theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp_dupModels Γ ϕ):
   (∃ struct: L.Dup.Anf.Structure M,
     struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite ϕ Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
     struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ)
   := sorry
 
-theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp_dupModels Γ ϕ):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite ϕ Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) :=
-  exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ
+  exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ hconsistent
 
 end R5_A_ConstructorElim

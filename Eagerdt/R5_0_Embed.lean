@@ -1,6 +1,7 @@
 import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
+import Eagerdt.Dup
 
 namespace R5_0_Embed
 
@@ -15,6 +16,9 @@ variable {M: Type w}
 def lift_lhom (ϕ: (QF_DT.Language G) →ᴸ L) := ϕ.dupL.anf
 
 def lift_theory := (FirstOrder.Language.LHom.id L).dupL.anf.onTheory
+
+theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+  Dup.models_imp_dupModels.{w} (lift_theory Γ) ϕ := sorry
 
 theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Dup.Anf.Structure M,

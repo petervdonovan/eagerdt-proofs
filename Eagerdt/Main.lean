@@ -19,9 +19,9 @@ variable (φ ψ : G.Formula α)
 variable (Γ : G.Theory)
 variable {M: Type w}
 
-def rewrite (Γ: L.Theory): L.Anf.Theory :=
+def rewrite (ϕ: (QF_DT.Language G) →ᴸ L) (Γ: L.Theory): L.Anf.Theory :=
   let Γembed := R5_0_Embed.lift_theory Γ
-  let Γconstructor_elim := R5_A_ConstructorElim.rewrite Γembed
+  let Γconstructor_elim := R5_A_ConstructorElim.rewrite ϕ Γembed
   let Γselector_elim := R5_B_SelectorElim.rewrite Γconstructor_elim
   let Γtester_elim := R6_1_6_2_TesterElim.rewrite Γselector_elim
   let Γreduct := R6_2_2_Reduct.rewrite Γtester_elim
@@ -29,13 +29,13 @@ def rewrite (Γ: L.Theory): L.Anf.Theory :=
   Γacyclic
 
 theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M, struct ⊨ rewrite Γ) ↔
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M, struct ⊨ rewrite ϕ Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Structure M,
       struct.containsDatatypes ϕ ∧ struct ⊨ Γ) := by
   classical
   let ϕ' := R5_0_Embed.lift_lhom ϕ
   let Γembed := R5_0_Embed.lift_theory Γ
-  let Γconstructor_elim := R5_A_ConstructorElim.rewrite Γembed
+  let Γconstructor_elim := R5_A_ConstructorElim.rewrite ϕ Γembed
   let Γselector_elim := R5_B_SelectorElim.rewrite Γconstructor_elim
   let Γtester_elim := R6_1_6_2_TesterElim.rewrite Γselector_elim
   let Γreduct := R6_2_2_Reduct.rewrite Γtester_elim
@@ -80,12 +80,13 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γconstructor_elim) :=
     R5_B_SelectorElim.equisatisfiability Γconstructor_elim ϕ
+
   have constructor_elim :
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γconstructor_elim) ↔
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γembed) :=
-    R5_A_ConstructorElim.equisatisfiability Γembed ϕ
+    R5_A_ConstructorElim.equisatisfiability Γembed ϕ (R5_0_Embed.preserves_consistentLhs_imp_consistentRhs.{w} Γ ϕ)
   have embed_equiv :
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
         struct.containsDatatypes ϕ' ∧ struct ⊨ Γembed) ↔
@@ -93,7 +94,7 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
         struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
     R5_0_Embed.equisatisfiability Γ ϕ
   calc
-    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M, struct ⊨ rewrite Γ)
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M, struct ⊨ rewrite ϕ Γ)
         ↔ (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M,
              struct ⊨ Γacyclic) := by rfl
     _ ↔ _ := acyclic_rewrite
