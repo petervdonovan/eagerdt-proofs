@@ -1,6 +1,7 @@
 import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
+import Eagerdt.Dup
 
 namespace R5_B_SelectorElim
 
@@ -29,18 +30,21 @@ def rewrite (Γ: L.Dup.Anf.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
 theorem selectorElimination: ¬ involvesSelectors ϕ Γ := sorry
 
-theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+  Dup.models_imp_dupModels Γ ϕ → Dup.models_imp_dupModels (rewrite Γ) ϕ := sorry
+
+theorem strongEquisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp_dupModels Γ ϕ):
   (∃ struct: L.Dup.Anf.Structure M,
     struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Dup.Anf.Structure M,
     struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ)
   := sorry
 
-theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+theorem equisatisfiability (Γ: L.Dup.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp_dupModels Γ ϕ):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ rewrite Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Dup.Anf.Structure M,
       struct.containsDatatypes ϕ.dupL.anf ∧ struct ⊨ Γ) :=
-  exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ
+  exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ hconsistent
 
 end R5_B_SelectorElim
