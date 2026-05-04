@@ -44,8 +44,16 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   let Γacyclic := R6_3_Acyclicality.rewrite Γreduct
   have hconsistent_embed : Dup.models_imp.{w} Γembed ϕ :=
     R5_0_Embed.preserves_consistentLhs_imp_consistentRhs Γ ϕ
+  -- TODO (next-steps step 2 in plan-strengthenedModelsImpDesign.prompt.md):
+  -- `R5_0_Embed.lift_theory` does not currently flatten to ANF, so this shape
+  -- hypothesis is unprovable from the existing pipeline.  Resolving it requires
+  -- inserting an ANF-flattening pass between R5_0_Embed and R5A (and likely
+  -- restricting ground-term constants to the ϕ-image so that condition (b) of
+  -- `containsDatatypesAnf` carries the embedding information needed by R5A's
+  -- `_from` direction).
+  have hshape_embed : R5_A_ConstructorElim.isAnfShapedTheory (L := L) Γembed := sorry
   have hconsistent_constructor : Dup.models_imp.{w} Γconstructor_elim ϕ :=
-    R5_A_ConstructorElim.preserves_consistentLhs_imp_consistentRhs Γembed ϕ hconsistent_embed
+    R5_A_ConstructorElim.preserves_consistentLhs_imp_consistentRhs Γembed ϕ hshape_embed hconsistent_embed
   have hconsistent_selector : Dup.models_imp.{w} Γselector_elim ϕ :=
     R5_B_SelectorElim.preserves_consistentLhs_imp_consistentRhs
       Γconstructor_elim ϕ hconsistent_constructor
@@ -95,7 +103,7 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
         Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γconstructor_elim) ↔
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γembed) :=
-    R5_A_ConstructorElim.equisatisfiability Γembed ϕ hconsistent_embed
+    R5_A_ConstructorElim.equisatisfiability Γembed ϕ hshape_embed hconsistent_embed
   have embed_equiv :
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γembed) ↔

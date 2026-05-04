@@ -86,6 +86,138 @@ def rewrite_sentence (γ: L.Sentence): L.Anf.Theory :=
 def rewrite (Γ : L.Theory): L.Anf.Theory :=
   ⋃ γ ∈ Γ, rewrite_sentence γ
 
+/-! ### ANF-shape predicate (R3 output)
+
+Captures the shape of equations produced by `flatten_term`/`flatten_sentence`:
+each side-condition equation has an ANF constant on the left and either an ANF
+constant or an L-function applied to ANF constants on the right.  The
+constructor-elimination phase (R5A) requires this shape after lifting to
+`L.Anf.Dup`; the analogous predicate at the L.Anf.Dup level lives in
+`Eagerdt/R5A_ConstructorElim.lean`. -/
+
+/-- An ANF constant: `.func (.inr c) default` for some L-ground term `c`. -/
+def isAnfConst (t : L.Anf.Term (Empty ⊕ Fin 0)) : Prop :=
+  ∃ c : L.GroundTerm,
+    t = .func (.inr c : L.Anf.Functions 0) default
+
+/-- A sentence is "ANF-shaped" if every constructor-application equation it
+    carries has ANF constants on both sides.  At the L.Anf level the
+    constructor head is `.inl f` (rather than the L.Anf.Dup `.inl (.inl f)`). -/
+def isAnfShapedSentence (γ : L.Anf.Sentence) : Prop :=
+  match γ with
+  | .equal const (.func (.inl _) ts) =>
+      isAnfConst const ∧ ∀ i, isAnfConst (ts i)
+  | _ => True
+
+def isAnfShapedTheory (Γ : L.Anf.Theory) : Prop :=
+  ∀ γ ∈ Γ, isAnfShapedSentence (L := L) γ
+
+/-- Helper: `fromGroundTerm (asConst t)` is in the canonical ANF-constant form. -/
+lemma isAnfConst_fromGroundTerm_asConst (t : L.GroundTerm) :
+    isAnfConst (fromGroundTerm (asConst t)) := by
+  refine ⟨t, ?_⟩
+  -- `asConst t = .func (.inr t) default` (in `L.Anf.GroundTerm = L.Anf.Term Empty`).
+  -- `fromGroundTerm` relabels via `.inl : Empty → Empty ⊕ Fin 0`.  For a function
+  -- application the relabel just propagates inside the children; here the children
+  -- are indexed by `Fin 0` (empty), so the resulting child function is `default`.
+  unfold fromGroundTerm asConst
+  simp [FirstOrder.Language.Term.relabel]
+  funext i
+  exact i.elim0
+
+/-- The side-condition equations produced by `flatten_term` are ANF-shaped. -/
+theorem flatten_term_isAnfShaped (t : L.GroundTerm) :
+    isAnfShapedTheory (L := L) (flatten_term t) := by
+  classical
+  induction t with
+  | var v => exact v.elim
+  | @func l f ts ih =>
+    intro γ hγ
+    -- `flatten_term (func f ts)` is `{equal (asConst (func f ts) |> fromGroundTerm)
+    --   (.func (.inl f) (fun i => asConst (ts i)) |> fromGroundTerm)} ∪ ⋃ i, flatten_term (ts i)`.
+    simp only [flatten_term, Set.mem_union, Set.mem_singleton_iff, Set.mem_iUnion] at hγ
+    rcases hγ with heq | ⟨i, hγi⟩
+    · -- The single new equation: ANF-shape directly from the construction.
+      subst heq
+      -- The RHS of the equation has head `.inl f` and arguments
+      -- `fun i => fromGroundTerm (asConst (ts i))`, each of which is an ANF constant.
+      have hlhs := isAnfConst_fromGroundTerm_asConst (L := L)
+        (FirstOrder.Language.Term.func f ts)
+      have hrhs : ∀ i,
+          isAnfConst (fromGroundTerm (asConst (ts i))) := fun i =>
+        isAnfConst_fromGroundTerm_asConst (L := L) (ts i)
+      -- The sentence has the form `.equal lhs (.func (.inl f) (fun i => ...))`.
+      -- We need `isAnfShapedSentence` to fire on this constructor pattern.
+      simp only [fromGroundTerm, FirstOrder.Language.Term.relabel,
+        isAnfShapedSentence]
+      refine ⟨?_, ?_⟩
+      · -- LHS is ANF constant
+        unfold fromGroundTerm asConst at hlhs
+        simpa [FirstOrder.Language.Term.relabel] using hlhs
+      · intro i
+        have h := hrhs i
+        unfold fromGroundTerm asConst at h
+        simpa [FirstOrder.Language.Term.relabel] using h
+    · -- Recursive case: by induction hypothesis on the i-th subterm.
+      exact ih i γ hγi
+
+/-- The head sentence produced by `flatten_sentence` is ANF-shaped: it never has
+    the constructor pattern `.equal _ (.func (.inl _) _)` since equality cases
+    flatten to `.equal anfConst anfConst` (RHS head is `.inr`, not `.inl`). -/
+theorem flatten_sentence_head_isAnfShaped (γ : L.Sentence) :
+    isAnfShapedSentence (L := L) (flatten_sentence γ).1 := by
+  cases γ with
+  | falsum => simp [flatten_sentence, isAnfShapedSentence]
+  | equal t₁ t₂ =>
+    -- head = `.equal (asConst' t₁) (asConst' t₂)`, both are ANF constants.
+    -- The RHS head is `.inr _` (an ANF constant), not `.inl _`, so the
+    -- constructor pattern of `isAnfShapedSentence` does not fire.
+    simp [flatten_sentence, asConst', asConst, fromGroundTerm,
+      FirstOrder.Language.Term.relabel, isAnfShapedSentence]
+  | rel R ts => simp [flatten_sentence, isAnfShapedSentence]
+  | imp φ ψ => simp [flatten_sentence, isAnfShapedSentence]
+  | all φ => simp [flatten_sentence, isAnfShapedSentence]
+
+theorem rewrite_sentence_isAnfShaped (γ : L.Sentence) :
+    isAnfShapedTheory (L := L) (rewrite_sentence γ) := by
+  intro γ' hγ'
+  simp only [rewrite_sentence, Set.mem_union, Set.mem_singleton_iff] at hγ'
+  rcases hγ' with hhead | hside
+  · subst hhead; exact flatten_sentence_head_isAnfShaped γ
+  · -- `hside : γ' ∈ (flatten_sentence γ).2`.  Each case of `flatten_sentence`
+    -- builds the side-condition set as a union of `flatten_term`s.
+    cases γ with
+    | falsum =>
+      simp [flatten_sentence] at hside
+    | equal t₁ t₂ =>
+      simp only [flatten_sentence, Set.mem_union] at hside
+      rcases hside with h | h
+      · exact flatten_term_isAnfShaped (L := L) (toGroundTerm t₁) γ' h
+      · exact flatten_term_isAnfShaped (L := L) (toGroundTerm t₂) γ' h
+    | rel R ts =>
+      simp only [flatten_sentence, Set.mem_iUnion] at hside
+      rcases hside with ⟨i, h⟩
+      exact flatten_term_isAnfShaped (L := L) (toGroundTerm (ts i)) γ' h
+    | imp φ ψ =>
+      -- Side conditions of `imp` come from each subformula's side conditions.
+      -- This requires structural induction over `flatten_sentence`; we recurse
+      -- via `rewrite_sentence_isAnfShaped` on each branch.
+      simp only [flatten_sentence, Set.mem_union] at hside
+      rcases hside with h | h
+      · exact rewrite_sentence_isAnfShaped φ γ' (by
+          simp [rewrite_sentence]; right; exact h)
+      · exact rewrite_sentence_isAnfShaped ψ γ' (by
+          simp [rewrite_sentence]; right; exact h)
+    | all φ =>
+      simp [flatten_sentence] at hside
+
+theorem rewrite_isAnfShaped (Γ : L.Theory) :
+    isAnfShapedTheory (L := L) (rewrite Γ) := by
+  intro γ' hγ'
+  simp only [rewrite, Set.mem_iUnion] at hγ'
+  rcases hγ' with ⟨γ, _, hγ'⟩
+  exact rewrite_sentence_isAnfShaped γ γ' hγ'
+
 variable {M: Type u}
 variable (struct: L.Structure M) (struct': L.Anf.Structure M)
 
