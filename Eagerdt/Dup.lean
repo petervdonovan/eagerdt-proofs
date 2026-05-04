@@ -56,9 +56,34 @@ lemma copyLeftToRight_relMap_right (struct: L.Anf.Dup.Structure M)
     {n: ℕ} (R: L.Anf.Relations n) (xs: Fin n → M) :
     (copyLeftToRight struct).RelMap (.inr R) xs = struct.RelMap (.inl R) xs := rfl
 
-def models_imp (Γ : L.Anf.Dup.Theory) (ϕ : (QF_DT.Language G) →ᴸ L) : Prop :=
+/-- Bundles `containsDatatypes` (the QF_DT embedding exists in the reduct) with
+    `Anf.hasIntendedInterpretation` for the left-copy ANF constants.  The left-copy
+    L.Anf.Structure is the reduct obtained by keeping only `.inl`-tagged symbols.
+
+    The ANF constant condition (b) is the key ingredient needed by
+    `copied_model_rewriteSentence_constructor_iff`: `copyLeftToRight` maps every
+    right-copy constant `.inr (.inr t)` to the left-copy `.inl (.inr t)`, so if the
+    left-copy constants have the intended interpretation in `struct` then
+    `copyLeftToRight struct` satisfies the same ANF equations for both copies. -/
+def containsDatatypesAnf (ϕ : (QF_DT.Language G) →ᴸ L) (struct : L.Anf.Dup.Structure M) : Prop :=
+  -- (a) The QF_DT embedding exists in the left-copy reduct
+  struct.containsDatatypes (ϕ.anf).dupL ∧
+  -- (b) Left-copy ANF constants have the intended interpretation: the constant for
+  --     ground term `t` evaluates to the realization of `t` in the L-reduct.
+  ∀ (t : L.GroundTerm),
+    struct.funMap ((.inl (.inr t : L.Anf.Functions 0) : L.Anf.Dup.Functions 0)) default =
+      @FirstOrder.Language.Term.realize L M
+        { funMap := fun f xs => struct.funMap (.inl (.inl f)) xs
+          RelMap := fun R xs => struct.RelMap (.inl (.inl R)) xs }
+        Empty default t
+
+lemma containsDatatypesAnf_containsDatatypes {ϕ : (QF_DT.Language G) →ᴸ L}
+    {struct : L.Anf.Dup.Structure M} (h : containsDatatypesAnf ϕ struct) :
+    struct.containsDatatypes (ϕ.anf).dupL := h.1
+
+def models_imp (Γ : (L.Anf).Dup.Theory) (ϕ : (QF_DT.Language G) →ᴸ L) : Prop :=
   ∀ (M: Type w) (struct: L.Anf.Dup.Structure M),
-    (struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ) →
+    (containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ) →
     copyLeftToRight struct ⊨ Γ
 
 lemma copyLeftToRight_idempotent (struct: L.Anf.Dup.Structure M) :

@@ -42,7 +42,7 @@ theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Theory) (ϕ: (QF_DT.Lan
 
 theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Anf.Dup.Structure M,
-    struct.containsDatatypes (lift_lhom ϕ) ∧ struct ⊨ lift_theory Γ) ↔
+    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ lift_theory Γ) ↔
   (∃ struct: L.Structure M,
     struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
   := by
@@ -60,8 +60,9 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
   · rintro ⟨struct_anf, hcd, hsat⟩
     letI : L.Anf.Dup.Structure M := struct_anf
     refine ⟨lhom.reduct M, ?_, ?_⟩
-    · simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd ⊢
-      rw [← reduct_eq struct_anf]; exact hcd
+    · have hcd_a := hcd.1
+      simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd_a ⊢
+      rw [← reduct_eq struct_anf]; exact hcd_a
     · rw [@FirstOrder.Language.Theory.model_iff] at hsat ⊢
       intro γ hγ
       exact (Reduct.same_carrier_satisfiability lhom γ).mp (hsat _ ⟨γ, hγ, rfl⟩)
@@ -70,15 +71,22 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
     letI : L.Anf.Dup.Structure M := Reduct.expandAlong lhom hinj M
     have hreduct := Reduct.reduct_expandAlong lhom hinj M
     refine ⟨Reduct.expandAlong lhom hinj M, ?_, ?_⟩
-    · simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd ⊢
-      rw [reduct_eq (Reduct.expandAlong lhom hinj M), hreduct]; exact hcd
+    · constructor
+      · have heq : @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Anf.Dup (ϕ.anf.dupL) M
+              (Reduct.expandAlong lhom hinj M) =
+            @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L ϕ M struct := by
+          have h := reduct_eq (Reduct.expandAlong lhom hinj M)
+          rw [hreduct] at h; exact h
+        simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd ⊢
+        rw [heq]; exact hcd
+      · sorry -- TODO: prove Anf constant interpretation for expandAlong struct
     · rw [@FirstOrder.Language.Theory.model_iff] at hsat ⊢
       rintro γ' ⟨γ, hγ, rfl⟩
       exact (Reduct.same_carrier_satisfiability lhom γ).mpr (hreduct.symm ▸ hsat γ hγ)
 
 theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-      struct.containsDatatypes (lift_lhom ϕ) ∧ struct ⊨ lift_theory Γ) ↔
+      Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ lift_theory Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Structure M,
       struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun hM => haveI := hM; strongEquisatisfiability Γ ϕ

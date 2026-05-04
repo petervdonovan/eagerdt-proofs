@@ -2,6 +2,7 @@ import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
 import Eagerdt.Freeness
+import Eagerdt.Dup
 
 namespace R6_2_2_Reduct
 
@@ -27,7 +28,7 @@ axiom strongEquisatisfiabilityNoEmbedding (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Lan
   (∃ struct: L.Anf.Dup.Structure M,
     Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) ↔
   (∃ struct: L.Anf.Dup.Structure M,
-    struct.containsDatatypes (ϕ.anf).dupL ∧
+    Dup.containsDatatypesAnf ϕ struct ∧
       Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ)
 
 axiom strongEquisatisfiabilityForReduct (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
@@ -40,7 +41,7 @@ theorem equisatisfiabilityNoEmbedding (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Languag
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
       Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-      struct.containsDatatypes (ϕ.anf).dupL ∧
+      Dup.containsDatatypesAnf ϕ struct ∧
         Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiabilityNoEmbedding Γ ϕ
 

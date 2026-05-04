@@ -35,17 +35,17 @@ axiom testerElimination: ¬ involvesTesters ϕ Γ
 
 axiom strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
   (∃ struct: L.Anf.Dup.Structure M,
-    struct.containsDatatypes (ϕ.anf).dupL ∧
+    Dup.containsDatatypesAnf ϕ struct ∧
       Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Anf.Dup.Structure M,
-    struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ)
+    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ)
 
 theorem equisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-      struct.containsDatatypes (ϕ.anf).dupL ∧
+      Dup.containsDatatypesAnf ϕ struct ∧
         Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧ struct ⊨ rewrite Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-      struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ) :=
+      Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ hconsistent
 
 end R6_1_6_2_TesterElim

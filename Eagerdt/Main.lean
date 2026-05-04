@@ -73,32 +73,32 @@ theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
         Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧ struct ⊨ Γtester_elim) ↔
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧
+        Dup.containsDatatypesAnf ϕ struct ∧ Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧
         struct ⊨ Γtester_elim) :=
     R6_2_2_Reduct.equisatisfiabilityNoEmbedding Γtester_elim ϕ
   have tester_elim :
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-        struct.containsDatatypes ϕ' ∧ Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧
+        Dup.containsDatatypesAnf ϕ struct ∧ Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧
         struct ⊨ Γtester_elim) ↔
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-        struct.containsDatatypes ϕ' ∧ struct ⊨ Γselector_elim) :=
+        Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γselector_elim) :=
     R6_1_6_2_TesterElim.equisatisfiability Γselector_elim ϕ hconsistent_selector
   have selector_elim :
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-        struct.containsDatatypes ϕ' ∧ struct ⊨ Γselector_elim) ↔
+        Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γselector_elim) ↔
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-        struct.containsDatatypes ϕ' ∧ struct ⊨ Γconstructor_elim) :=
+        Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γconstructor_elim) :=
     R5_B_SelectorElim.equisatisfiability Γconstructor_elim ϕ hconsistent_constructor
 
   have constructor_elim :
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-        struct.containsDatatypes ϕ' ∧ struct ⊨ Γconstructor_elim) ↔
+        Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γconstructor_elim) ↔
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-        struct.containsDatatypes ϕ' ∧ struct ⊨ Γembed) :=
+        Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γembed) :=
     R5_A_ConstructorElim.equisatisfiability Γembed ϕ hconsistent_embed
   have embed_equiv :
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-        struct.containsDatatypes ϕ' ∧ struct ⊨ Γembed) ↔
+        Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γembed) ↔
       (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Structure M,
         struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
     R5_0_Embed.equisatisfiability Γ ϕ

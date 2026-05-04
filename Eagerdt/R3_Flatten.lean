@@ -717,4 +717,13 @@ theorem equisatisfiability
       struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ
 
+/-- The ANF-generated constant symbol for ground term `t` is interpreted as the realization
+    of `t` under the L-reduct of `struct'`.  This is exactly what `model2AnfModel` enforces
+    by construction; `hasIntendedInterpretation` characterises the same property for an
+    arbitrary `L.Anf.Structure`. -/
+def hasIntendedInterpretation {M : Type u} (struct' : L.Anf.Structure M) : Prop :=
+  ∀ (t : L.GroundTerm),
+    struct'.funMap ((.inr t : L.Anf.Functions 0)) default =
+      (anfModel2Model struct').realize default t
+
 end Anf

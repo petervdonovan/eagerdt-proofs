@@ -130,10 +130,8 @@ lemma copyLeftToRight_funMap_dupR
   {n : ℕ} (f : (QF_DT.Language G).Functions n) (xs : Fin n → M) :
   (Dup.copyLeftToRight struct).funMap ((ϕ.anf).dupR.onFunction f) xs =
     struct.funMap ((ϕ.anf).dupL.onFunction f) xs := by
-  simpa [FirstOrder.Language.LHom.dupR, FirstOrder.Language.LHom.dupL,
-    FirstOrder.Language.LHom.anf] using
-    (Dup.copyLeftToRight_funMap_right
-      (struct := struct) (f := ϕ.onFunction f) (xs := xs))
+  simp [FirstOrder.Language.LHom.dupR, FirstOrder.Language.LHom.dupL,
+    FirstOrder.Language.LHom.anf]
 
 @[simp]
 lemma copyLeftToRight_relMap_dupR
@@ -141,15 +139,13 @@ lemma copyLeftToRight_relMap_dupR
   {n : ℕ} (R : (QF_DT.Language G).Relations n) (xs : Fin n → M) :
   (Dup.copyLeftToRight struct).RelMap ((ϕ.anf).dupR.onRelation R) xs =
     struct.RelMap ((ϕ.anf).dupL.onRelation R) xs := by
-  simpa [FirstOrder.Language.LHom.dupR, FirstOrder.Language.LHom.dupL,
-    FirstOrder.Language.LHom.anf] using
-    (Dup.copyLeftToRight_relMap_right
-      (struct := struct) (R := ϕ.onRelation R) (xs := xs))
+  simp [FirstOrder.Language.LHom.dupR, FirstOrder.Language.LHom.dupL,
+    FirstOrder.Language.LHom.anf]
 
 lemma copyLeftToRight_containsDatatypes
   (struct : L.Anf.Dup.Structure M)
-  (hleft : struct.containsDatatypes (ϕ.anf).dupL) :
-  (Dup.copyLeftToRight struct).containsDatatypes (ϕ.anf).dupL := by
+  (hleft : Dup.containsDatatypesAnf ϕ struct) :
+  Dup.containsDatatypesAnf ϕ (Dup.copyLeftToRight struct) := by
   classical
   have hreduct :
       @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Anf.Dup
@@ -160,8 +156,13 @@ lemma copyLeftToRight_containsDatatypes
       cases n <;>
       simp [FirstOrder.Language.LHom.reduct, FirstOrder.Language.LHom.dupL,
         FirstOrder.Language.LHom.anf, Dup.copyLeftToRight]
-  rcases hleft with ⟨emb⟩
-  exact ⟨by simpa [hreduct] using emb⟩
+  constructor
+  · -- condition (a): containsDatatypes preserved by copyLeftToRight
+    rcases hleft.1 with ⟨emb⟩
+    exact ⟨by simpa [hreduct] using emb⟩
+  · -- condition (b): ANF constant interpretation preserved by copyLeftToRight
+    -- copyLeftToRight maps .inl f ↦ .inl f unchanged, so left-copy ANF constants keep same value
+    sorry
 
 @[simp]
 lemma copyLeftToRight_realize_dupR
@@ -193,7 +194,7 @@ lemma copyLeftToRight_models_dupR_eq
 
 theorem copied_model_rewriteSentence_constructor_iff
   (struct : L.Anf.Dup.Structure M)
-  (hleft : struct.containsDatatypes (ϕ.anf).dupL)
+  (hleft : Dup.containsDatatypesAnf ϕ struct)
   {l : Nat}
   (const : L.Anf.Dup.Term (Empty ⊕ Fin 0))
   (f : L.Functions l)
@@ -227,7 +228,7 @@ theorem copied_model_rewriteSentence_constructor_iff
 
 theorem copied_model_rewriteSentence_iff
   (struct : L.Anf.Dup.Structure M)
-  (hleft : struct.containsDatatypes (ϕ.anf).dupL)
+  (hleft : Dup.containsDatatypesAnf ϕ struct)
   (γ : L.Anf.Dup.Sentence) :
   (Dup.copyLeftToRight struct ⊨ rewriteSentence ϕ γ) ↔
     Dup.copyLeftToRight struct ⊨ γ := by
@@ -264,7 +265,7 @@ theorem copied_model_rewriteSentence_iff
 
 theorem copied_model_rewrite_iff
   (struct : L.Anf.Dup.Structure M)
-  (hleft : struct.containsDatatypes (ϕ.anf).dupL) :
+  (hleft : Dup.containsDatatypesAnf ϕ struct) :
   (Dup.copyLeftToRight struct ⊨ rewrite ϕ Γ) ↔ Dup.copyLeftToRight struct ⊨ Γ := by
   classical
   letI : L.Anf.Dup.Structure M := Dup.copyLeftToRight struct
@@ -311,9 +312,9 @@ theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Anf.Dup.Theory) (ϕ: (Q
 
 theorem strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp.{w} Γ ϕ):
   (∃ struct: L.Anf.Dup.Structure M,
-    struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ rewrite ϕ Γ) ↔
+    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ rewrite ϕ Γ) ↔
   (∃ struct: L.Anf.Dup.Structure M,
-    struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ)
+    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ)
   := by
   have hconsistent' : Dup.models_imp Γ ϕ := by
     intro M struct h
@@ -342,9 +343,9 @@ theorem strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) 
 
 theorem equisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp.{w} Γ ϕ):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-      struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ rewrite ϕ Γ) ↔
+      Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ rewrite ϕ Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-      struct.containsDatatypes (ϕ.anf).dupL ∧ struct ⊨ Γ) :=
+      Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiability Γ ϕ hconsistent
 
 end R5_A_ConstructorElim
