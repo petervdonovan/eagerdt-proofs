@@ -68,18 +68,50 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
       exact (Reduct.same_carrier_satisfiability lhom γ).mp (hsat _ ⟨γ, hγ, rfl⟩)
   · rintro ⟨struct, hcd, hsat⟩
     letI : L.Structure M := struct
-    letI : L.Anf.Dup.Structure M := Reduct.expandAlong lhom hinj M
-    have hreduct := Reduct.reduct_expandAlong lhom hinj M
-    refine ⟨Reduct.expandAlong lhom hinj M, ?_, ?_⟩
+    let struct_anf : L.Anf.Structure M := Anf.model2AnfModel struct
+    let struct_dup : L.Anf.Dup.Structure M :=
+      { funMap := fun {n} f xs =>
+          match f with
+          | .inl f' => struct_anf.funMap f' xs
+          | .inr f' => struct_anf.funMap f' xs
+        RelMap := fun {n} R xs =>
+          match R with
+          | .inl R' => struct_anf.RelMap R' xs
+          | .inr R' => struct_anf.RelMap R' xs }
+    have hreduct : @FirstOrder.Language.LHom.reduct L L.Anf.Dup lhom M struct_dup = struct := by
+      ext n f xs
+      · cases n with
+        | zero =>
+            simp [FirstOrder.Language.LHom.reduct, lhom, struct_dup, struct_anf,
+              Anf.model2AnfModel, FirstOrder.Language.LHom.dupL,
+              FirstOrder.Language.LHom.anf, FirstOrder.Language.LHom.id]
+        | succ n =>
+            simp [FirstOrder.Language.LHom.reduct, lhom, struct_dup, struct_anf,
+              Anf.model2AnfModel, FirstOrder.Language.LHom.dupL,
+              FirstOrder.Language.LHom.anf, FirstOrder.Language.LHom.id]
+      · change struct_dup.RelMap (.inl (.inl f)) xs ↔ struct.RelMap f xs
+        change struct_anf.RelMap (.inl f) xs ↔ struct.RelMap f xs
+        have hrel : struct_anf.RelMap (.inl f) xs = struct.RelMap f xs := by
+          simpa [struct_anf] using congrArg (fun h => h xs)
+            (Anf.anfModel_RelMap (struct := struct) (R := f))
+        exact Iff.of_eq hrel
+    refine ⟨struct_dup, ?_, ?_⟩
     · constructor
       · have heq : @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Anf.Dup (ϕ.anf.dupL) M
-              (Reduct.expandAlong lhom hinj M) =
+              struct_dup =
             @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L ϕ M struct := by
-          have h := reduct_eq (Reduct.expandAlong lhom hinj M)
-          rw [hreduct] at h; exact h
+          have h := reduct_eq struct_dup
+          rw [hreduct] at h
+          simpa [lift_lhom] using h
         simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd ⊢
-        rw [heq]; exact hcd
-      · sorry -- TODO: prove Anf constant interpretation for expandAlong struct
+        rw [heq]
+        exact hcd
+      · intro t
+        change (Anf.model2AnfModel struct).funMap ((.inr t : L.Anf.Functions 0)) default =
+          @FirstOrder.Language.Term.realize L M
+            (Anf.anfModel2Model (Anf.model2AnfModel struct)) Empty default t
+        rw [Anf.anfModel2Model_model2AnfModel (struct := struct)]
+        simp [Anf.model2AnfModel]
     · rw [@FirstOrder.Language.Theory.model_iff] at hsat ⊢
       rintro γ' ⟨γ, hγ, rfl⟩
       exact (Reduct.same_carrier_satisfiability lhom γ).mpr (hreduct.symm ▸ hsat γ hγ)

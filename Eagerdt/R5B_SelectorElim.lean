@@ -28,16 +28,16 @@ def rewriteSentence (γ: L.Anf.Dup.Sentence): L.Anf.Dup.Theory := {γ}
 
 def rewrite (Γ: L.Anf.Dup.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
-axiom selectorElimination: ¬ involvesSelectors ϕ Γ
+lemma selectorElimination: ¬ involvesSelectors ϕ Γ := sorry
 
-axiom preserves_consistentLhs_imp_consistentRhs (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
-  Dup.models_imp Γ ϕ → Dup.models_imp (rewrite Γ) ϕ
+lemma preserves_consistentLhs_imp_consistentRhs (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+  Dup.models_imp Γ ϕ → Dup.models_imp (rewrite Γ) ϕ := sorry
 
-axiom strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
+lemma strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
   (∃ struct: L.Anf.Dup.Structure M,
     Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Anf.Dup.Structure M,
-    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ)
+    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ) := sorry
 
 theorem equisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,

@@ -31,14 +31,14 @@ def rewriteSentence (γ: L.Anf.Dup.Sentence): L.Anf.Dup.Theory := {γ}
 
 def rewrite (Γ: L.Anf.Dup.Theory) := ⋃ γ ∈ Γ, rewriteSentence γ
 
-axiom testerElimination: ¬ involvesTesters ϕ Γ
+theorem testerElimination: ¬ involvesTesters ϕ Γ := sorry
 
-axiom strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
+theorem strongEquisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
   (∃ struct: L.Anf.Dup.Structure M,
     Dup.containsDatatypesAnf ϕ struct ∧
       Freeness.infinitelyAcyclic ϕ.anf (R6_2_2_Reduct.reduct struct) ∧ struct ⊨ rewrite Γ) ↔
   (∃ struct: L.Anf.Dup.Structure M,
-    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ)
+    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ) := sorry
 
 theorem equisatisfiability (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L) (hconsistent: Dup.models_imp Γ ϕ):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
