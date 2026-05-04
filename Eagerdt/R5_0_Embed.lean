@@ -42,9 +42,11 @@ theorem preserves_consistentLhs_imp_consistentRhs (Γ: L.Theory) (ϕ: (QF_DT.Lan
 
 theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
   (∃ struct: L.Anf.Dup.Structure M,
-    Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ lift_theory Γ) ↔
+    Dup.containsDatatypesAnfWellSorted ϕ struct ∧ struct ⊨ lift_theory Γ) ↔
   (∃ struct: L.Structure M,
-    struct.containsDatatypes ϕ ∧ struct ⊨ Γ)
+    struct.containsDatatypes ϕ ∧
+      FirstOrder.Language.Structure.groundTermsInEmbeddingImage ϕ struct ∧
+      struct ⊨ Γ)
   := by
   let lhom : L →ᴸ L.Anf.Dup :=
     (FirstOrder.Language.LHom.id L).anf.dupL
@@ -57,16 +59,32 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
     ext n f xs <;> simp [FirstOrder.Language.LHom.reduct, lift_lhom, lhom,
       FirstOrder.Language.LHom.dupL, FirstOrder.Language.LHom.anf, FirstOrder.Language.LHom.id]
   constructor
-  · rintro ⟨struct_anf, hcd, hsat⟩
+  · rintro ⟨struct_anf, hws, hsat⟩
+    have hcd : Dup.containsDatatypesAnf ϕ struct_anf :=
+      Dup.containsDatatypesAnfWellSorted_containsDatatypesAnf hws
+    have hImg : Dup.anfConstsInImage ϕ struct_anf :=
+      Dup.containsDatatypesAnfWellSorted_anfConstsInImage hws
     letI : L.Anf.Dup.Structure M := struct_anf
-    refine ⟨lhom.reduct M, ?_, ?_⟩
+    refine ⟨lhom.reduct M, ?_, ?_, ?_⟩
     · have hcd_a := hcd.1
       simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd_a ⊢
       rw [← reduct_eq struct_anf]; exact hcd_a
+    · unfold FirstOrder.Language.Structure.groundTermsInEmbeddingImage
+      rw [← reduct_eq struct_anf]
+      rcases hImg with ⟨e, hcover⟩
+      refine ⟨e, ?_⟩
+      intro t
+      rcases hcover t with ⟨g, hg⟩
+      refine ⟨g, ?_⟩
+      exact hg.trans (by
+        simpa [FirstOrder.Language.LHom.reduct, lhom,
+          FirstOrder.Language.LHom.dupL,
+          FirstOrder.Language.LHom.anf,
+          FirstOrder.Language.LHom.id] using hcd.2 t)
     · rw [@FirstOrder.Language.Theory.model_iff] at hsat ⊢
       intro γ hγ
       exact (Reduct.same_carrier_satisfiability lhom γ).mp (hsat _ ⟨γ, hγ, rfl⟩)
-  · rintro ⟨struct, hcd, hsat⟩
+  · rintro ⟨struct, hcd, hImg, hsat⟩
     letI : L.Structure M := struct
     let struct_anf : L.Anf.Structure M := Anf.model2AnfModel struct
     let struct_dup : L.Anf.Dup.Structure M :=
@@ -95,32 +113,48 @@ theorem strongEquisatisfiability [Nonempty M] (Γ: L.Theory) (ϕ: (QF_DT.Languag
           simpa [struct_anf] using congrArg (fun h => h xs)
             (Anf.anfModel_RelMap (struct := struct) (R := f))
         exact Iff.of_eq hrel
+    have heq : @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Anf.Dup (ϕ.anf.dupL) M
+            struct_dup =
+          @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L ϕ M struct := by
+      have h := reduct_eq struct_dup
+      rw [hreduct] at h
+      simpa [lift_lhom] using h
+    have hconst : ∀ t : L.GroundTerm,
+        struct_dup.funMap (.inl (.inr t) : L.Anf.Dup.Functions 0) default =
+          @FirstOrder.Language.Term.realize L M struct Empty default t := by
+      intro t
+      simp [struct_dup, struct_anf, Anf.model2AnfModel]
     refine ⟨struct_dup, ?_, ?_⟩
-    · constructor
-      · have heq : @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L.Anf.Dup (ϕ.anf.dupL) M
-              struct_dup =
-            @FirstOrder.Language.LHom.reduct (QF_DT.Language G) L ϕ M struct := by
-          have h := reduct_eq struct_dup
-          rw [hreduct] at h
-          simpa [lift_lhom] using h
-        simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd ⊢
+    · refine ⟨?_, ?_⟩
+      · constructor
+        · simp only [FirstOrder.Language.Structure.containsDatatypes] at hcd ⊢
+          rw [heq]
+          exact hcd
+        · intro t
+          change (Anf.model2AnfModel struct).funMap ((.inr t : L.Anf.Functions 0)) default =
+            @FirstOrder.Language.Term.realize L M
+              (Anf.anfModel2Model (Anf.model2AnfModel struct)) Empty default t
+          rw [Anf.anfModel2Model_model2AnfModel (struct := struct)]
+          simp [Anf.model2AnfModel]
+      · unfold Dup.anfConstsInImage
         rw [heq]
-        exact hcd
-      · intro t
-        change (Anf.model2AnfModel struct).funMap ((.inr t : L.Anf.Functions 0)) default =
-          @FirstOrder.Language.Term.realize L M
-            (Anf.anfModel2Model (Anf.model2AnfModel struct)) Empty default t
-        rw [Anf.anfModel2Model_model2AnfModel (struct := struct)]
-        simp [Anf.model2AnfModel]
+        rcases hImg with ⟨e, hcover⟩
+        refine ⟨e, ?_⟩
+        intro t
+        rcases hcover t with ⟨g, hg⟩
+        refine ⟨g, ?_⟩
+        exact hg.trans (hconst t).symm
     · rw [@FirstOrder.Language.Theory.model_iff] at hsat ⊢
       rintro γ' ⟨γ, hγ, rfl⟩
       exact (Reduct.same_carrier_satisfiability lhom γ).mpr (hreduct.symm ▸ hsat γ hγ)
 
 theorem equisatisfiability (Γ: L.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-      Dup.containsDatatypesAnf ϕ struct ∧ struct ⊨ lift_theory Γ) ↔
+      Dup.containsDatatypesAnfWellSorted ϕ struct ∧ struct ⊨ lift_theory Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Structure M,
-      struct.containsDatatypes ϕ ∧ struct ⊨ Γ) :=
+      struct.containsDatatypes ϕ ∧
+        FirstOrder.Language.Structure.groundTermsInEmbeddingImage ϕ struct ∧
+        struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun hM => haveI := hM; strongEquisatisfiability Γ ϕ
 
 end R5_0_Embed

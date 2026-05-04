@@ -28,7 +28,7 @@ axiom strongEquisatisfiabilityNoEmbedding (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Lan
   (∃ struct: L.Anf.Dup.Structure M,
     Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) ↔
   (∃ struct: L.Anf.Dup.Structure M,
-    Dup.containsDatatypesAnf ϕ struct ∧
+    Dup.containsDatatypesAnfWellSorted ϕ struct ∧
       Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ)
 
 axiom strongEquisatisfiabilityForReduct (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
@@ -41,7 +41,7 @@ theorem equisatisfiabilityNoEmbedding (Γ: L.Anf.Dup.Theory) (ϕ: (QF_DT.Languag
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
       Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) ↔
     (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Dup.Structure M,
-      Dup.containsDatatypesAnf ϕ struct ∧
+      Dup.containsDatatypesAnfWellSorted ϕ struct ∧
         Freeness.infinitelyAcyclic ϕ.anf (reduct struct) ∧ struct ⊨ Γ) :=
   exists_congr fun _ => exists_congr fun _ => strongEquisatisfiabilityNoEmbedding Γ ϕ
 

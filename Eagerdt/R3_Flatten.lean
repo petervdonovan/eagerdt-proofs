@@ -90,10 +90,10 @@ def rewrite (Γ : L.Theory): L.Anf.Theory :=
 
 Captures the shape of equations produced by `flatten_term`/`flatten_sentence`:
 each side-condition equation has an ANF constant on the left and either an ANF
-constant or an L-function applied to ANF constants on the right.  The
-constructor-elimination phase (R5A) requires this shape after lifting to
-`L.Anf.Dup`; the analogous predicate at the L.Anf.Dup level lives in
-`Eagerdt/R5A_ConstructorElim.lean`. -/
+constant or an L-function applied to ANF constants on the right. The
+constructor-elimination phase (R5A) also needs the duplicated-language analogue
+of this invariant after lifting through `dupL`; both levels live here because
+they are generic pipeline infrastructure. -/
 
 /-- An ANF constant: `.func (.inr c) default` for some L-ground term `c`. -/
 def isAnfConst (t : L.Anf.Term (Empty ⊕ Fin 0)) : Prop :=
@@ -217,6 +217,113 @@ theorem rewrite_isAnfShaped (Γ : L.Theory) :
   simp only [rewrite, Set.mem_iUnion] at hγ'
   rcases hγ' with ⟨γ, _, hγ'⟩
   exact rewrite_sentence_isAnfShaped γ γ' hγ'
+
+namespace Dup
+
+/-- A duplicated-language ANF constant: `.func (.inl (.inr c)) default` for some
+    L-ground term `c`. -/
+def isAnfConst (t : L.Anf.Dup.Term (Empty ⊕ Fin 0)) : Prop :=
+  ∃ c : L.GroundTerm,
+    t = .func (.inl (.inr c) : L.Anf.Dup.Functions 0) default
+
+/-- The duplicated-language analogue of `Anf.isAnfShapedSentence`. -/
+def isAnfShapedSentence (γ : L.Anf.Dup.Sentence) : Prop :=
+  match γ with
+  | .equal const (.func (.inl (.inl _)) ts) =>
+      isAnfConst const ∧ ∀ i, isAnfConst (ts i)
+  | _ => True
+
+def isAnfShapedTheory (Γ : L.Anf.Dup.Theory) : Prop :=
+  ∀ γ ∈ Γ, isAnfShapedSentence (L := L) γ
+
+lemma dupL_preserves_isAnfConst
+  {t : L.Anf.Term (Empty ⊕ Fin 0)}
+  (h : Anf.isAnfConst (L := L) t) :
+  isAnfConst (L := L) (((FirstOrder.Language.LHom.id L.Anf).dupL).onTerm t) := by
+  rcases h with ⟨c, rfl⟩
+  refine ⟨c, ?_⟩
+  simp [FirstOrder.Language.LHom.onTerm,
+    FirstOrder.Language.LHom.dupL,
+    FirstOrder.Language.LHom.id]
+  funext i
+  exact i.elim0
+
+lemma dupL_preserves_isAnfShapedSentence
+  (γ : L.Anf.Sentence)
+  (hshape : Anf.isAnfShapedSentence (L := L) γ) :
+  isAnfShapedSentence (L := L) (((FirstOrder.Language.LHom.id L.Anf).dupL).onSentence γ) := by
+  classical
+  cases γ with
+  | falsum =>
+      simpa [Anf.isAnfShapedSentence, isAnfShapedSentence,
+        FirstOrder.Language.LHom.onSentence,
+        FirstOrder.Language.LHom.onFormula,
+        FirstOrder.Language.LHom.onBoundedFormula,
+        FirstOrder.Language.LHom.dupL,
+        FirstOrder.Language.LHom.id] using hshape
+  | rel R ts =>
+      simpa [Anf.isAnfShapedSentence, isAnfShapedSentence,
+        FirstOrder.Language.LHom.onSentence,
+        FirstOrder.Language.LHom.onFormula,
+        FirstOrder.Language.LHom.onBoundedFormula,
+        FirstOrder.Language.LHom.dupL,
+        FirstOrder.Language.LHom.id] using hshape
+  | imp φ ψ =>
+      simpa [Anf.isAnfShapedSentence, isAnfShapedSentence,
+        FirstOrder.Language.LHom.onSentence,
+        FirstOrder.Language.LHom.onFormula,
+        FirstOrder.Language.LHom.onBoundedFormula,
+        FirstOrder.Language.LHom.dupL,
+        FirstOrder.Language.LHom.id] using hshape
+  | all φ =>
+      simpa [Anf.isAnfShapedSentence, isAnfShapedSentence,
+        FirstOrder.Language.LHom.onSentence,
+        FirstOrder.Language.LHom.onFormula,
+        FirstOrder.Language.LHom.onBoundedFormula,
+        FirstOrder.Language.LHom.dupL,
+        FirstOrder.Language.LHom.id] using hshape
+  | equal const t =>
+      cases t with
+      | var v =>
+          simpa [Anf.isAnfShapedSentence, isAnfShapedSentence,
+            FirstOrder.Language.LHom.onSentence,
+            FirstOrder.Language.LHom.onFormula,
+            FirstOrder.Language.LHom.onBoundedFormula,
+            FirstOrder.Language.LHom.dupL,
+            FirstOrder.Language.LHom.id] using hshape
+      | func f ts =>
+          cases f with
+          | inl f =>
+              have hshape' : Anf.isAnfConst (L := L) const ∧
+                  ∀ i, Anf.isAnfConst (L := L) (ts i) := by
+                simpa [Anf.isAnfShapedSentence] using hshape
+              refine And.intro ?_ ?_
+              · exact dupL_preserves_isAnfConst (L := L) hshape'.1
+              · intro i
+                exact dupL_preserves_isAnfConst (L := L) (hshape'.2 i)
+          | inr c =>
+              simpa [Anf.isAnfShapedSentence, isAnfShapedSentence,
+                FirstOrder.Language.LHom.onSentence,
+                FirstOrder.Language.LHom.onFormula,
+                FirstOrder.Language.LHom.onBoundedFormula,
+                FirstOrder.Language.LHom.dupL,
+                FirstOrder.Language.LHom.id] using hshape
+
+theorem dupL_preserves_isAnfShapedTheory
+  (Γ : L.Anf.Theory)
+  (hshape : Anf.isAnfShapedTheory (L := L) Γ) :
+  isAnfShapedTheory (L := L) (((FirstOrder.Language.LHom.id L.Anf).dupL).onTheory Γ) := by
+  intro γ hγ
+  rcases (FirstOrder.Language.LHom.mem_onTheory).1 hγ with ⟨γ0, hγ0, rfl⟩
+  exact dupL_preserves_isAnfShapedSentence (L := L) γ0 (hshape γ0 hγ0)
+
+theorem rewrite_dupL_isAnfShaped (Γ : L.Theory) :
+    isAnfShapedTheory (L := L)
+      (((FirstOrder.Language.LHom.id L.Anf).dupL).onTheory (rewrite Γ)) := by
+  exact dupL_preserves_isAnfShapedTheory (L := L) (Γ := rewrite Γ)
+    (rewrite_isAnfShaped (L := L) Γ)
+
+end Dup
 
 variable {M: Type u}
 variable (struct: L.Structure M) (struct': L.Anf.Structure M)
@@ -857,5 +964,92 @@ def hasIntendedInterpretation {M : Type u} (struct' : L.Anf.Structure M) : Prop 
   ∀ (t : L.GroundTerm),
     struct'.funMap ((.inr t : L.Anf.Functions 0)) default =
       (anfModel2Model struct').realize default t
+
+theorem dup_flatten_iff
+    {M : Type u}
+    (Γ : L.Theory)
+    (struct : L.Anf.Dup.Structure M)
+    (hconst : ∀ (t : L.GroundTerm),
+      struct.funMap ((.inl (.inr t : L.Anf.Functions 0) : L.Anf.Dup.Functions 0)) default =
+        @FirstOrder.Language.Term.realize L M
+          { funMap := fun f xs => struct.funMap (.inl (.inl f)) xs
+            RelMap := fun R xs => struct.RelMap (.inl (.inl R)) xs }
+          Empty default t) :
+    (struct ⊨ (((FirstOrder.Language.LHom.id L.Anf).dupL).onTheory (rewrite Γ))) ↔
+      (struct ⊨ (((FirstOrder.Language.LHom.id L).anf).dupL.onTheory Γ)) := by
+  let lhomAnf : L.Anf →ᴸ L.Anf.Dup := (FirstOrder.Language.LHom.id L.Anf).dupL
+  let lhom : L →ᴸ L.Anf.Dup := (FirstOrder.Language.LHom.id L).anf.dupL
+  let leftRed : L.Anf.Structure M := @FirstOrder.Language.LHom.reduct L.Anf L.Anf.Dup lhomAnf M struct
+  let base : L.Structure M := @FirstOrder.Language.LHom.reduct L L.Anf.Dup lhom M struct
+  have hleftModel : leftRed = model2AnfModel base := by
+    ext n f xs
+    · cases n with
+      | zero =>
+          cases f with
+          | inl f =>
+              change struct.funMap (.inl (.inl f)) xs = base.funMap f xs
+              rfl
+          | inr t =>
+              have hxs : xs = default := by
+                funext i
+                exact i.elim0
+              subst xs
+              change struct.funMap (.inl (.inr t : L.Anf.Functions 0)) default =
+                @FirstOrder.Language.Term.realize L M base Empty default t
+              simpa [base, lhom, FirstOrder.Language.LHom.reduct,
+                FirstOrder.Language.LHom.dupL, FirstOrder.Language.LHom.anf,
+                FirstOrder.Language.LHom.id] using hconst t
+      | succ n =>
+          cases f with
+          | inl f =>
+              change struct.funMap (.inl (.inl f)) xs = base.funMap f xs
+              rfl
+          | inr t =>
+              cases t
+    · cases f with
+      | inl f =>
+          change struct.RelMap (.inl (.inl f)) xs ↔ base.RelMap f xs
+          rfl
+      | inr f =>
+          cases f
+  constructor
+  · intro h
+    have hleft : leftRed ⊨ rewrite Γ := by
+      rw [@FirstOrder.Language.Theory.model_iff]
+      rw [@FirstOrder.Language.Theory.model_iff] at h
+      intro γ hγ
+      exact (Reduct.same_carrier_satisfiability lhomAnf γ).mp (h _ ⟨γ, hγ, rfl⟩)
+    rw [@FirstOrder.Language.Theory.model_iff]
+    intro γ' hγ'
+    rcases hγ' with ⟨γ, hγ, rfl⟩
+    have hrewrite : leftRed ⊨ rewrite_sentence γ := by
+      rw [@FirstOrder.Language.Theory.model_iff]
+      intro φ hφ
+      exact (FirstOrder.Language.Theory.model_iff _).mp hleft φ (Set.mem_iUnion₂.mpr ⟨γ, hγ, hφ⟩)
+    have hrewrite' : model2AnfModel base ⊨ rewrite_sentence γ := by
+      simpa [hleftModel] using hrewrite
+    exact (Reduct.same_carrier_satisfiability lhom γ).mpr
+      ((logicalEquivalenceInCorrespondingModel (struct := base) γ).mp hrewrite')
+  · intro h
+    have hbase : base ⊨ Γ := by
+      rw [@FirstOrder.Language.Theory.model_iff]
+      rw [@FirstOrder.Language.Theory.model_iff] at h
+      intro γ hγ
+      exact (Reduct.same_carrier_satisfiability lhom γ).mp (h _ ⟨γ, hγ, rfl⟩)
+    have hleft : leftRed ⊨ rewrite Γ := by
+      rw [@FirstOrder.Language.Theory.model_iff]
+      intro γ hγ
+      rcases (by simpa [rewrite] using hγ) with ⟨γ0, hγ0, hγ'⟩
+      have hrewrite : model2AnfModel base ⊨ rewrite_sentence γ0 :=
+        (logicalEquivalenceInCorrespondingModel (struct := base) γ0).mpr
+          ((FirstOrder.Language.Theory.model_iff _).mp hbase γ0 hγ0)
+      have hrewrite' : leftRed ⊨ rewrite_sentence γ0 := by
+        simpa [hleftModel] using hrewrite
+      exact (FirstOrder.Language.Theory.model_iff _).mp hrewrite' _ hγ'
+    rw [@FirstOrder.Language.Theory.model_iff]
+    intro γ' hγ'
+    rcases hγ' with ⟨γ, hγ, rfl⟩
+    exact (Reduct.same_carrier_satisfiability lhomAnf γ).mpr
+      ((FirstOrder.Language.Theory.model_iff _).mp hleft γ hγ)
 
 end Anf

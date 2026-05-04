@@ -122,4 +122,19 @@ namespace FirstOrder.Language.Structure
 def containsDatatypes {G: FirstOrder.Language} {L: FirstOrder.Language} {M: Type w} (ϕ : (QF_DT.Language G) →ᴸ L) (S: L.Structure M) :=
   Nonempty ((QF_DT.Structure G) ↪[QF_DT.Language G] @FirstOrder.Language.LHom.reduct _ L ϕ _ S)
 
+def groundTermsInEmbeddingImage
+    {G: FirstOrder.Language} {L: FirstOrder.Language} {M: Type w}
+    (ϕ : (QF_DT.Language G) →ᴸ L) (S: L.Structure M) :=
+  ∃ e : (QF_DT.Structure G) ↪[QF_DT.Language G] @FirstOrder.Language.LHom.reduct _ L ϕ _ S,
+    ∀ t : L.GroundTerm,
+      ∃ g : G.GroundTerm,
+        e g = @FirstOrder.Language.Term.realize L M S Empty default t
+
+lemma groundTermsInEmbeddingImage_containsDatatypes
+    {G: FirstOrder.Language} {L: FirstOrder.Language} {M: Type w}
+    {ϕ : (QF_DT.Language G) →ᴸ L} {S : L.Structure M}
+    (h : groundTermsInEmbeddingImage ϕ S) :
+    containsDatatypes ϕ S :=
+  ⟨h.choose⟩
+
 end FirstOrder.Language.Structure

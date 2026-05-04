@@ -2,6 +2,8 @@ import Eagerdt.Basic
 import Eagerdt.R3_Flatten
 import Eagerdt.QF_DT
 
+open scoped FirstOrder
+
 namespace Dup
 
 variable {G L : FirstOrder.Language}
@@ -77,13 +79,49 @@ def containsDatatypesAnf (ϕ : (QF_DT.Language G) →ᴸ L) (struct : L.Anf.Dup.
           RelMap := fun R xs => struct.RelMap (.inl (.inl R)) xs }
         Empty default t
 
+/-- Every left-copy ANF constant lands in the image of the QF_DT embedding in the
+    `(ϕ.anf).dupL` reduct. This is the well-sortedness side-condition needed when
+    transporting constructor/tester/selector semantics back from the reduct to the
+    ambient duplicated structure. -/
+def anfConstsInImage
+    (ϕ : (QF_DT.Language G) →ᴸ L) (struct : L.Anf.Dup.Structure M) : Prop :=
+  ∃ e : (QF_DT.Structure G) ↪[QF_DT.Language G] @FirstOrder.Language.LHom.reduct _ L.Anf.Dup ((ϕ.anf).dupL) M struct,
+    ∀ t : L.GroundTerm,
+      ∃ g : G.GroundTerm,
+        e g = struct.funMap (.inl (.inr t) : L.Anf.Dup.Functions 0) default
+
+/-- `containsDatatypesAnf` plus the well-sortedness/image condition for ANF
+    constants. This is the invariant the duplicated-language phases actually need:
+    the reduct embedding exists, left-copy ANF constants have their intended
+    interpretation, and those constants denote elements in the embedding image. -/
+def containsDatatypesAnfWellSorted
+    (ϕ : (QF_DT.Language G) →ᴸ L) (struct : L.Anf.Dup.Structure M) : Prop :=
+  containsDatatypesAnf ϕ struct ∧ anfConstsInImage ϕ struct
+
 lemma containsDatatypesAnf_containsDatatypes {ϕ : (QF_DT.Language G) →ᴸ L}
     {struct : L.Anf.Dup.Structure M} (h : containsDatatypesAnf ϕ struct) :
     struct.containsDatatypes (ϕ.anf).dupL := h.1
 
+lemma anfConstsInImage_containsDatatypes {ϕ : (QF_DT.Language G) →ᴸ L}
+    {struct : L.Anf.Dup.Structure M} (h : anfConstsInImage ϕ struct) :
+    struct.containsDatatypes (ϕ.anf).dupL :=
+  ⟨h.choose⟩
+
+lemma containsDatatypesAnfWellSorted_containsDatatypesAnf
+    {ϕ : (QF_DT.Language G) →ᴸ L} {struct : L.Anf.Dup.Structure M}
+    (h : containsDatatypesAnfWellSorted ϕ struct) :
+    containsDatatypesAnf ϕ struct :=
+  h.1
+
+lemma containsDatatypesAnfWellSorted_anfConstsInImage
+    {ϕ : (QF_DT.Language G) →ᴸ L} {struct : L.Anf.Dup.Structure M}
+    (h : containsDatatypesAnfWellSorted ϕ struct) :
+    anfConstsInImage ϕ struct :=
+  h.2
+
 def models_imp (Γ : (L.Anf).Dup.Theory) (ϕ : (QF_DT.Language G) →ᴸ L) : Prop :=
   ∀ (M: Type w) (struct: L.Anf.Dup.Structure M),
-    (containsDatatypesAnf ϕ struct ∧ struct ⊨ Γ) →
+    (containsDatatypesAnfWellSorted ϕ struct ∧ struct ⊨ Γ) →
     copyLeftToRight struct ⊨ Γ
 
 lemma copyLeftToRight_idempotent (struct: L.Anf.Dup.Structure M) :
