@@ -32,7 +32,7 @@ def embedConstructor {G : FirstOrder.Language} {n : ℕ} (f : G.Functions n) : (
   Sum.inl f
 
 -- Embed a selector into (Language G).Functions 1
-def embedSelector {G : FirstOrder.Language} (s : Selector G) : (Language G).Functions 1 :=
+def Selector.embed {G : FirstOrder.Language} (s : Selector G) : (Language G).Functions 1 :=
   Sum.inr s
 
 -- Embed a tester into (Language G).Relations 1
@@ -109,7 +109,7 @@ noncomputable def Structure (G: FirstOrder.Language): (Language G).Structure G.G
 
 @[simp] theorem funMap_embedSelector {G : FirstOrder.Language} (s : Selector G)
     (term : G.GroundTerm) :
-    (Structure G).funMap (embedSelector s) (fun _ => term) = selectorMap s term := rfl
+    (Structure G).funMap s.embed (fun _ => term) = selectorMap s term := rfl
 
 @[simp] theorem relMap_embedTester {G : FirstOrder.Language} (tst : Tester G)
     (term : G.GroundTerm) :

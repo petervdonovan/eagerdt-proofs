@@ -117,7 +117,7 @@ noncomputable def rewriteSentence
               .equal (ts i)
                 (.func
                   ((ϕ.anf).dupL.onFunction
-                    (QF_DT.embedSelector ⟨_, f', i⟩))
+                    (QF_DT.Selector.embed ⟨_, f', i⟩))
                   (fun _ => const)) }
       | none => {γ}
   | _ => {γ}
@@ -174,10 +174,8 @@ theorem constructorElimination (hinj : FirstOrder.Language.LHom.Injective ϕ) :
                         involvesConstructorsFlatTerm,
                         FirstOrder.Language.LHom.dupL,
                         FirstOrder.Language.LHom.anf] at hinv
-                      -- hinv : ∃ f', .inl (.inl (ϕ.onFunction (.inl f'))) = .inl (.inl (ϕ.onFunction (embedSelector ...)))
-                      -- Strip wrappers, then use injectivity to force .inl _ = .inr _.
                       rcases hinv with ⟨f'', heq⟩
-                      have heq' : ϕ.onFunction (.inl f'') = ϕ.onFunction (QF_DT.embedSelector ⟨_, (f', i)⟩) := by
+                      have heq' : ϕ.onFunction (.inl f'') = ϕ.onFunction (QF_DT.Selector.embed ⟨_, (f', i)⟩) := by
                         injection heq with h1; injection h1
                       have := hinj.onFunction heq'
                       cases this
@@ -563,7 +561,7 @@ theorem copied_model_rewriteSentence_constructor_from
     show @FirstOrder.Language.Term.realize L.Anf.Dup M (Dup.copyLeftToRight struct)
         (Empty ⊕ Fin 0) default (ts i) =
         (Dup.copyLeftToRight struct).funMap
-          ((ϕ.anf).dupL.onFunction (QF_DT.embedSelector ⟨l, f', i⟩) :
+          ((ϕ.anf).dupL.onFunction (QF_DT.Selector.embed ⟨l, f', i⟩) :
             L.Anf.Dup.Functions 1)
           (fun _ : Fin 1 => @FirstOrder.Language.Term.realize L.Anf.Dup M
             (Dup.copyLeftToRight struct) _ default const)
@@ -572,17 +570,17 @@ theorem copied_model_rewriteSentence_constructor_from
     -- `(copyLeftToRight struct).funMap (.inl _)` to `struct.funMap (.inl _)`.
     show e (gs i) =
       (Dup.copyLeftToRight struct).funMap
-        ((.inl (.inl (ϕ.onFunction (QF_DT.embedSelector ⟨l, f', i⟩)))
+        ((.inl (.inl (ϕ.onFunction (QF_DT.Selector.embed ⟨l, f', i⟩)))
           : L.Anf.Dup.Functions 1))
         (fun _ : Fin 1 => e gconst)
     rw [Dup.copyLeftToRight_funMap_left]
     show e (gs i) =
-      struct.funMap ((ϕ.anf).dupL.onFunction (QF_DT.embedSelector ⟨l, f', i⟩) :
+      struct.funMap ((ϕ.anf).dupL.onFunction (QF_DT.Selector.embed ⟨l, f', i⟩) :
         L.Anf.Dup.Functions 1) (fun _ : Fin 1 => e gconst)
-    rw [hreduct_fun (QF_DT.embedSelector ⟨l, f', i⟩) (fun _ => e gconst)]
+    rw [hreduct_fun (QF_DT.Selector.embed ⟨l, f', i⟩) (fun _ => e gconst)]
     have heqfun : (fun _ : Fin 1 => e gconst) = e ∘ (fun _ => gconst) := by funext; rfl
     rw [heqfun]
-    rw [← e.map_fun (QF_DT.embedSelector ⟨l, f', i⟩) (fun _ => gconst)]
+    rw [← e.map_fun (QF_DT.Selector.embed ⟨l, f', i⟩) (fun _ => gconst)]
     show e (gs i) = e _
     congr 1
     rw [hgconst_eq]
@@ -674,7 +672,7 @@ theorem model_rewriteSentence_constructor_imp_model_via_hImg
     (.rel ((ϕ.anf).dupL.onRelation (QF_DT.embedTester ⟨l, f'⟩)) (fun _ => const)
       : L.Anf.Dup.Sentence) := h _ (Or.inl (Or.inl rfl))
   have hSel : ∀ i : Fin l, struct ⊨
-    (.equal (ts i) (.func ((ϕ.anf).dupL.onFunction (QF_DT.embedSelector ⟨l, f', i⟩))
+    (.equal (ts i) (.func ((ϕ.anf).dupL.onFunction (QF_DT.Selector.embed ⟨l, f', i⟩))
       (fun _ => const)) : L.Anf.Dup.Sentence) := fun i => h _ (Or.inr ⟨i, rfl⟩)
   -- Decode tester clause: testerMap ⟨l, f'⟩ gconst.
   have htg : QF_DT.testerMap ⟨l, f'⟩ gconst := by
@@ -701,18 +699,15 @@ theorem model_rewriteSentence_constructor_imp_model_via_hImg
     show QF_DT.selectorMap ⟨l, f', i⟩ gconst = gs i
     -- hi : e (gs i) = struct.funMap (dupL.onFunction selector) (fun _ => realize default const)
     have hi2 : e (gs i) =
-        struct.funMap ((ϕ.anf).dupL.onFunction (QF_DT.embedSelector ⟨l, f', i⟩)
+        struct.funMap ((ϕ.anf).dupL.onFunction (QF_DT.Selector.embed ⟨l, f', i⟩)
           : L.Anf.Dup.Functions 1)
           (fun _ : Fin 1 => @FirstOrder.Language.Term.realize L.Anf.Dup M struct
             (Empty ⊕ Fin 0) default const) := hi
     rw [hReConst] at hi2
-    rw [hreduct_fun (QF_DT.embedSelector ⟨l, f', i⟩) (fun _ => e gconst)] at hi2
+    rw [hreduct_fun (QF_DT.Selector.embed ⟨l, f', i⟩) (fun _ => e gconst)] at hi2
     have heqfun : (fun _ : Fin 1 => e gconst) = e ∘ (fun _ => gconst) := by funext; rfl
     rw [heqfun, ← e.map_fun] at hi2
-    -- hi2 : e (gs i) = e (Structure.funMap (embedSelector ⟨l, f', i⟩) (fun _ => gconst))
     have heq2 := e.injective hi2
-    -- heq2 : gs i = Structure.funMap (embedSelector ⟨l, f', i⟩) (fun _ => gconst)
-    --       = selectorMap ⟨l, f', i⟩ gconst   (by funMap_embedSelector)
     exact heq2.symm
   -- Reconstruct gconst = .func f' gs from tester + selectors.
   have hgconst_eq : gconst = (FirstOrder.Language.Term.func f' gs : G.GroundTerm) := by

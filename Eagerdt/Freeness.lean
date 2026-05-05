@@ -16,7 +16,7 @@ variable (struct: L.Anf.Structure M)
 
 def apply_selector_chain (struct : L.Anf.Structure M) (x: M) (selector_chain: List (QF_DT.Selector G)): M := match selector_chain with
   | .nil => x
-  | .cons s ss => apply_selector_chain struct (struct.funMap (QF_DT.embedSelector s |> ϕ.onFunction) (λ _ ↦ x)) ss
+  | .cons s ss => apply_selector_chain struct (struct.funMap (s.embed |> ϕ.onFunction) (λ _ ↦ x)) ss
 
 def infinitelyAcyclic: Prop :=
   ∀ (selector_chain: List (QF_DT.Selector G)) (x: M), apply_selector_chain ϕ struct x selector_chain ≠ x
