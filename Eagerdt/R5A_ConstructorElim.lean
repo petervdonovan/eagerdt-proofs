@@ -109,7 +109,7 @@ noncomputable def rewriteSentence
       match constructorPreimage? ϕ f with
       | some f' =>
           {
-            .rel ((ϕ.anf).dupL.onRelation (QF_DT.embedTester ⟨_, f'⟩))
+            .rel ((ϕ.anf).dupL.onRelation (QF_DT.Tester.embed ⟨_, f'⟩))
               (fun _ => const),
             .equal const (.func ((ϕ.anf).dupR.onFunction (.inl f')) ts)
           } ∪
@@ -514,13 +514,13 @@ theorem copied_model_rewriteSentence_constructor_from
       FirstOrder.Language.BoundedFormula.Realize,
       Anf.Empty0Vars]
     show (Dup.copyLeftToRight struct).RelMap
-      ((ϕ.anf).dupL.onRelation (QF_DT.embedTester ⟨l, f'⟩))
+      ((ϕ.anf).dupL.onRelation (QF_DT.Tester.embed ⟨l, f'⟩))
       (fun _ : Fin 1 => @FirstOrder.Language.Term.realize L.Anf.Dup M
         (Dup.copyLeftToRight struct) _ default const)
     rw [hReConst]
-    show struct.RelMap ((ϕ.anf).dupL.onRelation (QF_DT.embedTester ⟨l, f'⟩))
+    show struct.RelMap ((ϕ.anf).dupL.onRelation (QF_DT.Tester.embed ⟨l, f'⟩))
       (fun _ : Fin 1 => e gconst)
-    rw [hreduct_rel (QF_DT.embedTester ⟨l, f'⟩) (fun _ => e gconst)]
+    rw [hreduct_rel (QF_DT.Tester.embed ⟨l, f'⟩) (fun _ => e gconst)]
     have heqfun : (fun _ : Fin 1 => e gconst) = e ∘ (fun _ => gconst) := by funext; rfl
     rw [heqfun, e.map_rel]
     show QF_DT.testerMap ⟨l, f'⟩ gconst
@@ -669,7 +669,7 @@ theorem model_rewriteSentence_constructor_imp_model_via_hImg
   simp only [rewriteSentence, hpre, FirstOrder.Language.Theory.model_iff,
     Set.mem_union, Set.mem_insert_iff, Set.mem_singleton_iff, Set.mem_setOf_eq] at h
   have hTester : struct ⊨
-    (.rel ((ϕ.anf).dupL.onRelation (QF_DT.embedTester ⟨l, f'⟩)) (fun _ => const)
+    (.rel ((ϕ.anf).dupL.onRelation (QF_DT.Tester.embed ⟨l, f'⟩)) (fun _ => const)
       : L.Anf.Dup.Sentence) := h _ (Or.inl (Or.inl rfl))
   have hSel : ∀ i : Fin l, struct ⊨
     (.equal (ts i) (.func ((ϕ.anf).dupL.onFunction (QF_DT.Selector.embed ⟨l, f', i⟩))
@@ -682,7 +682,7 @@ theorem model_rewriteSentence_constructor_imp_model_via_hImg
       FirstOrder.Language.BoundedFormula.Realize, Anf.Empty0Vars] at this
     -- this : struct.RelMap (...) (fun _ => realize default const)
     rw [hReConst] at this
-    rw [hreduct_rel (QF_DT.embedTester ⟨l, f'⟩) (fun _ => e gconst)] at this
+    rw [hreduct_rel (QF_DT.Tester.embed ⟨l, f'⟩) (fun _ => e gconst)] at this
     have heqfun : (fun _ : Fin 1 => e gconst) = e ∘ (fun _ => gconst) := by funext; rfl
     rw [heqfun, e.map_rel] at this
     exact this

@@ -36,7 +36,7 @@ def Selector.embed {G : FirstOrder.Language} (s : Selector G) : (Language G).Fun
   Sum.inr s
 
 -- Embed a tester into (Language G).Relations 1
-def embedTester {G : FirstOrder.Language} (t : Tester G) : (Language G).Relations 1 :=
+def Tester.embed {G : FirstOrder.Language} (t : Tester G) : (Language G).Relations 1 :=
   Sum.inr t
 
 -- Eliminate a function symbol of (Language G): it is either a constructor from G or a selector
@@ -111,9 +111,9 @@ noncomputable def Structure (G: FirstOrder.Language): (Language G).Structure G.G
     (term : G.GroundTerm) :
     (Structure G).funMap s.embed (fun _ => term) = selectorMap s term := rfl
 
-@[simp] theorem relMap_embedTester {G : FirstOrder.Language} (tst : Tester G)
+@[simp] theorem relMap_Tester.embed {G : FirstOrder.Language} (tst : Tester G)
     (term : G.GroundTerm) :
-    (Structure G).RelMap (embedTester tst) (fun _ => term) = testerMap tst term := rfl
+    (Structure G).RelMap (Tester.embed tst) (fun _ => term) = testerMap tst term := rfl
 
 end QF_DT
 
