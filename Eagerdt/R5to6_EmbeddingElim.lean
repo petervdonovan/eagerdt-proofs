@@ -123,14 +123,33 @@ noncomputable def exclusivityTheory
     (Γ : L.Anf.Theory) : L.Anf.Theory :=
   (fun c => exactlyOneTesterTrue ϕ c) '' (mentionedConstants Γ)
 
+-- For every zero-ary f, (t is f) iff (f == t)
+noncomputable def testerSemanticsForConstant
+    [Finite (G.Functions 0)]
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (c : L.Anf.Functions 0) : L.Anf.Sentence :=
+  FirstOrder.Language.BoundedFormula.iInf (fun f : G.Functions 0 =>
+    let tester : L.Anf.Sentence := testerAtom ϕ c ⟨0, f⟩
+    let eqConst : L.Anf.Sentence :=
+      .equal (.func c default) (.func ((ϕ.anf).onFunction (.inl f)) default)
+    (tester.imp eqConst) ⊓ (eqConst.imp tester))
+
+-- for each constant symbol (0-ary function) in G,
+noncomputable def constantsTheory
+    [Finite (G.Functions 0)]
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (Γ : L.Anf.Theory) : L.Anf.Theory :=
+  (fun c => testerSemanticsForConstant ϕ c) '' (mentionedConstants Γ)
+
 /-- The rewrite: the original theory plus one exclusivity axiom per mentioned
     constant. No new constructor or selector equations are generated here;
     those were handled in the earlier R5A/R5B passes. -/
 noncomputable def rewrite
     [Finite (QF_DT.Tester G)]
+  [Finite (G.Functions 0)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (Γ : L.Anf.Theory) : L.Anf.Theory :=
-  Γ ∪ exclusivityTheory ϕ Γ
+  Γ ∪ exclusivityTheory ϕ Γ ∪ constantsTheory ϕ Γ
 
 
 /-- Realizing `testerAtom ϕ c tst` is equivalent to the underlying `RelMap`
@@ -284,5 +303,14 @@ theorem exactlyOneTesterTrue_unique
   exact heq1.trans heq2.symm
 
 end R6_1_6_2_TesterElim
+
+def rewrite [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)] :=
+  R5A_ConstructorElim.rewrite ϕ ∘ R6_1_6_2_TesterElim.rewrite ϕ
+
+theorem equisatisfiability [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)] [Finite (rewrite ϕ Γ)] [Infinite (G.GroundTerm)] (Γ: L.Anf.Theory) (ϕ: (QF_DT.Language G) →ᴸ L):
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M,
+      Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ) ↔
+    (∃ (M : Type w) (_ : Nonempty M), ∃ struct : L.Anf.Structure M,
+      struct.containsDatatypes ϕ.anf ∧ struct ⊨ Γ) := sorry
 
 end R5to6_EmbeddingElim
