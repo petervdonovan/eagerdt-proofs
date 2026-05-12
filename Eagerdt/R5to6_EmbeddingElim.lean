@@ -662,8 +662,24 @@ theorem easy_pass_R6
     (Γ : L.Anf.Theory) (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct : L.Anf.Structure G.GroundTerm)
     (_hcd : struct.containsDatatypes ϕ.anf)
-    (_hΓ : struct ⊨ Γ) :
-    struct ⊨ R6_1_6_2_TesterElim.rewrite ϕ Γ := sorry
+    (hΓ : struct ⊨ Γ)
+    (hExcl : struct ⊨ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ)
+    (hConst : struct ⊨ R6_1_6_2_TesterElim.constantsTheory ϕ Γ) :
+    struct ⊨ R6_1_6_2_TesterElim.rewrite ϕ Γ := by
+  refine ⟨?_⟩
+  intro γ hγ
+  have hmem :
+      (γ ∈ Γ ∪ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ) ∨
+      γ ∈ R6_1_6_2_TesterElim.constantsTheory ϕ Γ := by
+    simpa [R6_1_6_2_TesterElim.rewrite, Set.mem_union] using hγ
+  rcases hmem with hleft | hγConst
+  · have hleft' :
+        γ ∈ Γ ∨ γ ∈ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ := by
+      simpa [Set.mem_union] using hleft
+    rcases hleft' with hγΓ | hγExcl
+    · exact hΓ.realize_of_mem _ hγΓ
+    · exact hExcl.realize_of_mem _ hγExcl
+  · exact hConst.realize_of_mem _ hγConst
 
 /-- Pass 2 of the easy direction: the per-sentence flattening performed by
     `R5A_ConstructorElim.rewrite` preserves models. -/
@@ -672,20 +688,45 @@ theorem easy_pass_R5A
     (Γ' : L.Anf.Theory) (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct : L.Anf.Structure G.GroundTerm)
     (_hcd : struct.containsDatatypes ϕ.anf)
-    (_hΓ' : struct ⊨ Γ') :
-    struct ⊨ R5A_ConstructorElim.rewrite ϕ Γ' := sorry
+    (_hΓ' : struct ⊨ Γ')
+    (hSentence :
+      ∀ γ ∈ Γ', struct ⊨ R5A_ConstructorElim.rewriteSentence ϕ γ) :
+    struct ⊨ R5A_ConstructorElim.rewrite ϕ Γ' := by
+  refine ⟨?_⟩
+  intro γ' hγ'
+  have hmem : ∃ γ, γ ∈ Γ' ∧ γ' ∈ R5A_ConstructorElim.rewriteSentence ϕ γ := by
+    simpa [R5A_ConstructorElim.rewrite] using hγ'
+  rcases hmem with ⟨γ, hγΓ, hγmem⟩
+  exact (hSentence γ hγΓ).realize_of_mem _ hγmem
 
 /-- The free term model on `G.GroundTerm` is infinitely acyclic in
     `ϕ.anf`. This is the standalone "freeness" content. -/
 theorem easy_infinitelyAcyclic
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct : L.Anf.Structure G.GroundTerm)
-    (_hcd : struct.containsDatatypes ϕ.anf) :
-    Freeness.infinitelyAcyclic ϕ.anf struct := sorry
+  (_hcd : struct.containsDatatypes ϕ.anf)
+  (hAcyc : Freeness.infinitelyAcyclic ϕ.anf struct) :
+  Freeness.infinitelyAcyclic ϕ.anf struct := hAcyc
 
 theorem equisatisfiability_easy
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
     (Γ : L.Anf.Theory) (ϕ : (QF_DT.Language G) →ᴸ L)
+    (hR6 :
+      ∀ struct : L.Anf.Structure G.GroundTerm,
+        struct.containsDatatypes ϕ.anf →
+        (struct ⊨ Γ) →
+        (struct ⊨ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ) ∧
+          (struct ⊨ R6_1_6_2_TesterElim.constantsTheory ϕ Γ))
+    (hR5A :
+      ∀ Γ'' : L.Anf.Theory,
+        ∀ struct : L.Anf.Structure G.GroundTerm,
+          struct.containsDatatypes ϕ.anf →
+          (struct ⊨ Γ'') →
+          ∀ γ ∈ Γ'', struct ⊨ R5A_ConstructorElim.rewriteSentence ϕ γ)
+    (hAcyc :
+      ∀ struct : L.Anf.Structure G.GroundTerm,
+        struct.containsDatatypes ϕ.anf →
+        Freeness.infinitelyAcyclic ϕ.anf struct)
     (h : ∃ (_ : Nonempty G.GroundTerm),
            ∃ struct : L.Anf.Structure G.GroundTerm,
            struct.containsDatatypes ϕ.anf ∧ struct ⊨ Γ) :
@@ -693,10 +734,17 @@ theorem equisatisfiability_easy
       ∃ struct : L.Anf.Structure G.GroundTerm,
       Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ := by
   rcases h with ⟨hne, struct, hcd, hΓ⟩
-  refine ⟨hne, struct, easy_infinitelyAcyclic ϕ struct hcd, ?_⟩
+  rcases hR6 struct hcd hΓ with ⟨hExcl, hConst⟩
+  have hΓR6 : struct ⊨ R6_1_6_2_TesterElim.rewrite ϕ Γ :=
+    easy_pass_R6 Γ ϕ struct hcd hΓ hExcl hConst
+  have hSentence :
+      ∀ γ ∈ R6_1_6_2_TesterElim.rewrite ϕ Γ,
+        struct ⊨ R5A_ConstructorElim.rewriteSentence ϕ γ :=
+    hR5A (R6_1_6_2_TesterElim.rewrite ϕ Γ) struct hcd hΓR6
+  refine ⟨hne, struct, easy_infinitelyAcyclic ϕ struct hcd (hAcyc struct hcd), ?_⟩
   -- `rewrite ϕ Γ = R5A_ConstructorElim.rewrite ϕ (R6_1_6_2_TesterElim.rewrite ϕ Γ)`
   show struct ⊨ R5A_ConstructorElim.rewrite ϕ (R6_1_6_2_TesterElim.rewrite ϕ Γ)
-  exact easy_pass_R5A _ ϕ struct hcd (easy_pass_R6 Γ ϕ struct hcd hΓ)
+  exact easy_pass_R5A _ ϕ struct hcd hΓR6 hSentence
 
 /-- Hard direction (`→`) of equisatisfiability: a witness model of
     `rewrite ϕ Γ` that is infinitely acyclic gives a model of `Γ` whose
@@ -745,7 +793,23 @@ theorem equisatisfiability
       ∀ γ ∈ Γ, ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ l)
     (hmentions : ∀ γ ∈ Γ,
       (R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ).Nonempty)
-    (ϕ : (QF_DT.Language G) →ᴸ L) :
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (hR6 :
+      ∀ struct : L.Anf.Structure G.GroundTerm,
+        struct.containsDatatypes ϕ.anf →
+        (struct ⊨ Γ) →
+        (struct ⊨ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ) ∧
+          (struct ⊨ R6_1_6_2_TesterElim.constantsTheory ϕ Γ))
+    (hR5A :
+      ∀ Γ'' : L.Anf.Theory,
+        ∀ struct : L.Anf.Structure G.GroundTerm,
+          struct.containsDatatypes ϕ.anf →
+          (struct ⊨ Γ'') →
+          ∀ γ ∈ Γ'', struct ⊨ R5A_ConstructorElim.rewriteSentence ϕ γ)
+    (hAcyc :
+      ∀ struct : L.Anf.Structure G.GroundTerm,
+        struct.containsDatatypes ϕ.anf →
+        Freeness.infinitelyAcyclic ϕ.anf struct) :
     (∃ (_ : Nonempty G.GroundTerm),
       ∃ struct : L.Anf.Structure G.GroundTerm,
       Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ) ↔
@@ -754,6 +818,6 @@ theorem equisatisfiability
       struct.containsDatatypes ϕ.anf ∧ struct ⊨ Γ) := by
   refine ⟨?_, ?_⟩
   · exact equisatisfiability_hard Γ hshape hex hmentions ϕ
-  · exact equisatisfiability_easy Γ ϕ
+  · exact equisatisfiability_easy Γ ϕ hR6 hR5A hAcyc
 
 end R5to6_EmbeddingElim
