@@ -803,6 +803,141 @@ The added axioms then hold:
   · `R5A.rewriteSentence`: the per-sentence flattening preserves models
     in any structure that satisfies the original sentence. -/
 
+private noncomputable def gdepth : G.GroundTerm → Nat
+  | .var v => Empty.elim v
+  | @FirstOrder.Language.Term.func _ _ n _ ts =>
+      Nat.succ (Finset.sup Finset.univ (fun i : Fin n => gdepth (ts i)))
+
+private lemma gdepth_subterm_lt {n : Nat}
+    (f : G.Functions n) (ts : Fin n → G.GroundTerm) (i : Fin n) :
+    gdepth (ts i) < gdepth (@FirstOrder.Language.Term.func _ Empty n f ts) := by
+  simpa [gdepth] using Nat.lt_succ_of_le
+    (Finset.le_sup (s := Finset.univ)
+      (f := fun j : Fin n => gdepth (ts j))
+      (hb := by simp))
+
+private lemma gdepth_selector_lt_of_tester
+    (s : QF_DT.Selector G) (g : G.GroundTerm)
+    (ht : QF_DT.testerMap ⟨_, s.2.1⟩ g) :
+    gdepth (QF_DT.selectorMap s g) < gdepth g := by
+  cases g with
+  | var v => cases v
+  | @func n f ts =>
+      dsimp [QF_DT.testerMap] at ht
+      cases ht
+      simpa [QF_DT.selectorMap] using gdepth_subterm_lt (G := G) s.2.1 ts s.2.2
+
+private noncomputable def pullSelectorChain
+    (g : G.GroundTerm) (selector_chain : List (QF_DT.Selector G)) : G.GroundTerm :=
+  match selector_chain with
+  | [] => g
+  | s :: ss => pullSelectorChain (QF_DT.selectorMap s g) ss
+
+private lemma apply_selector_chain_transport
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (struct : L.Anf.Structure M)
+    (e : @FirstOrder.Language.Embedding (QF_DT.Language G)
+      G.GroundTerm M
+      (QF_DT.Structure G)
+      (@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct))
+    : ∀ (selector_chain : List (QF_DT.Selector G)) (x : M) (g : G.GroundTerm),
+        e g = x →
+        Freeness.apply_selector_chain ϕ.anf struct x selector_chain
+          = e (pullSelectorChain (G := G) g selector_chain) := by
+  letI : (QF_DT.Language G).Structure G.GroundTerm := QF_DT.Structure G
+  letI : (QF_DT.Language G).Structure M :=
+    @FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct
+  intro selector_chain
+  induction selector_chain with
+  | nil =>
+      intro x g hg
+      simp [Freeness.apply_selector_chain, pullSelectorChain, hg]
+  | cons s ss ih =>
+      intro x g hg
+      have hargs : (e ∘ (fun _ : Fin 1 => g)) = (fun _ : Fin 1 => x) := by
+        funext i
+        simp [Function.comp, hg]
+      have hstep :
+          e (QF_DT.selectorMap s g) =
+            (@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct).funMap
+              (QF_DT.Selector.embed s) (fun _ => x) := by
+        have hmf := e.map_fun' (QF_DT.Selector.embed s) (fun _ => g)
+        have hstep' :
+            e (QF_DT.selectorMap s g) =
+              (@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct).funMap
+                (QF_DT.Selector.embed s) (e ∘ fun _ => g) := by
+          simpa [QF_DT.funMap_embedSelector] using hmf
+        simpa [hargs] using hstep'
+      simpa [Freeness.apply_selector_chain, pullSelectorChain] using
+        ih ((@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct).funMap
+          (QF_DT.Selector.embed s) (fun _ => x))
+          (QF_DT.selectorMap s g) hstep
+
+private lemma pullSelectorChain_depth_lt_of_valid
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (struct : L.Anf.Structure M)
+    (e : @FirstOrder.Language.Embedding (QF_DT.Language G)
+      G.GroundTerm M
+      (QF_DT.Structure G)
+      (@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct))
+    : ∀ (selector_chain : List (QF_DT.Selector G)) (x : M) (g : G.GroundTerm),
+        e g = x →
+        Freeness.selector_chain_valid ϕ.anf struct x selector_chain →
+        selector_chain ≠ [] →
+        gdepth (pullSelectorChain (G := G) g selector_chain) < gdepth g := by
+  letI : (QF_DT.Language G).Structure G.GroundTerm := QF_DT.Structure G
+  letI : (QF_DT.Language G).Structure M :=
+    @FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct
+  intro selector_chain
+  induction selector_chain with
+  | nil =>
+      intro x g hg hvalid hne
+      exact (hne rfl).elim
+  | cons s ss ih =>
+      intro x g hg hvalid hne
+      rcases hvalid with ⟨_himg, htest, htail⟩
+      have hargs : (e ∘ (fun _ : Fin 1 => g)) = (fun _ : Fin 1 => x) := by
+        funext i
+        simp [Function.comp, hg]
+      have htest_src :
+          (QF_DT.Structure G).RelMap (QF_DT.Tester.embed ⟨_, s.2.1⟩) (fun _ => g) := by
+        have hmr := e.map_rel' (QF_DT.Tester.embed ⟨_, s.2.1⟩) (fun _ => g)
+        have htest' :
+            (@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct).RelMap
+              (QF_DT.Tester.embed ⟨_, s.2.1⟩) (e ∘ fun _ => g) := by
+          simpa [hargs] using htest
+        exact hmr.1 htest'
+      have htest_tester : QF_DT.testerMap ⟨_, s.2.1⟩ g := by
+        simpa [QF_DT.relMap_Tester.embed] using htest_src
+      have hdec_step :
+          gdepth (QF_DT.selectorMap s g) < gdepth g :=
+        gdepth_selector_lt_of_tester (G := G) s g htest_tester
+      have hstep :
+          e (QF_DT.selectorMap s g) =
+            (@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct).funMap
+              (QF_DT.Selector.embed s) (fun _ => x) := by
+        have hmf := e.map_fun' (QF_DT.Selector.embed s) (fun _ => g)
+        have hstep' :
+            e (QF_DT.selectorMap s g) =
+              (@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct).funMap
+                (QF_DT.Selector.embed s) (e ∘ fun _ => g) := by
+          simpa [QF_DT.funMap_embedSelector] using hmf
+        simpa [hargs] using hstep'
+      cases ss with
+      | nil =>
+          simpa [pullSelectorChain] using hdec_step
+      | cons s' ss' =>
+          have htail_ne : (s' :: ss') ≠ [] := by simp
+          have hdec_tail :
+              gdepth (pullSelectorChain (G := G) (QF_DT.selectorMap s g) (s' :: ss'))
+                < gdepth (QF_DT.selectorMap s g) :=
+            ih
+              ((@FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct).funMap
+                (QF_DT.Selector.embed s) (fun _ => x))
+              (QF_DT.selectorMap s g)
+              hstep htail htail_ne
+          exact Nat.lt_trans hdec_tail hdec_step
+
 /-- Acyclicity of canonical selector chains transports along the QF_DT
     embedding. Concrete obligation: given an infinite chain `[s₁,…,sₙ]`
     of canonical selectors valid at `x ∈ image(e)`, pull back to a chain
@@ -813,13 +948,40 @@ The added axioms then hold:
 private theorem easy_infinitelyAcyclic_of_groundTermsInEmbeddingImage
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct : L.Anf.Structure M)
-    (_hgt : struct.groundTermsInEmbeddingImage ϕ.anf) :
+    (hgt : struct.groundTermsInEmbeddingImage ϕ.anf) :
     Freeness.infinitelyAcyclic ϕ.anf struct := by
-  -- TODO: by induction on the selector chain, transport each step via
-  -- `Embedding.map_fun'` / `Embedding.map_rel'` to a `selector_chain_valid`
-  -- on `(QF_DT.Structure G)` carrier `g`, then invoke a strict-depth-decrease
-  -- lemma on canonical selectors.
-  sorry
+  classical
+  letI : (QF_DT.Language G).Structure G.GroundTerm := QF_DT.Structure G
+  rcases hgt with ⟨e, hsurj⟩
+  letI : (QF_DT.Language G).Structure M :=
+    @FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct
+  intro selector_chain x hvalid hne
+  have hximg : Freeness.inGroundTermImage ϕ.anf struct x := by
+    cases selector_chain with
+    | nil =>
+        simpa [Freeness.selector_chain_valid] using hvalid
+    | cons s ss =>
+        exact hvalid.1
+  rcases hximg with ⟨g0_term, hxterm⟩
+  rcases hsurj (ϕ.anf.onTerm ((QF_DT.lhom G).onTerm g0_term)) with ⟨g0, hg0⟩
+  have hx : e g0 = x := by
+    exact hg0.trans hxterm
+  have happly :
+      Freeness.apply_selector_chain ϕ.anf struct x selector_chain
+        = e (pullSelectorChain (G := G) g0 selector_chain) :=
+    apply_selector_chain_transport (G := G) (L := L) ϕ struct e selector_chain x g0 hx
+  have hlt :
+      gdepth (pullSelectorChain (G := G) g0 selector_chain) < gdepth g0 :=
+    pullSelectorChain_depth_lt_of_valid (G := G) (L := L) ϕ struct e
+      selector_chain x g0 hx hvalid hne
+  intro happ_eq
+  have heq : e (pullSelectorChain (G := G) g0 selector_chain) = e g0 := by
+    rw [← happly, happ_eq, hx]
+  have hpull_eq : pullSelectorChain (G := G) g0 selector_chain = g0 :=
+    e.injective heq
+  have : gdepth g0 < gdepth g0 := by
+    simpa [hpull_eq] using hlt
+  exact (Nat.lt_irrefl _ this).elim
 
 /-- The post-rewrite theory is satisfied by the input structure under the
     `groundTermsInEmbeddingImage` hypothesis. Concrete obligations
