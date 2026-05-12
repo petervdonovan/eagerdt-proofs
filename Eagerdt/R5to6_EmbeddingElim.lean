@@ -783,6 +783,62 @@ section Equisat
 variable {G : FirstOrder.Language.{0, 0}} {L : FirstOrder.Language}
 variable {M : Type 0}
 
+private noncomputable def closeTerm0
+    (t : L.Anf.Term (Empty ⊕ Fin 0)) : L.Anf.GroundTerm :=
+  t.relabel (Sum.elim id Fin.elim0)
+
+private lemma default_sum_eq_comp_default_empty
+    {M : Type 0} :
+    (default : Empty ⊕ Fin 0 → M) =
+      ((default : Empty → M) ∘ (Sum.elim id Fin.elim0)) := by
+  funext x
+  cases x with
+  | inl h => cases h
+  | inr i => exact Fin.elim0 i
+
+private lemma realize_closeTerm0
+    (struct : L.Anf.Structure M)
+    (t : L.Anf.Term (Empty ⊕ Fin 0)) :
+    @FirstOrder.Language.Term.realize L.Anf M struct
+      (Empty ⊕ Fin 0) (default : Empty ⊕ Fin 0 → M) t
+      =
+    @FirstOrder.Language.Term.realize L.Anf M struct
+      Empty (default : Empty → M) (closeTerm0 (L := L) t) := by
+  have hrel :=
+    (FirstOrder.Language.Term.realize_relabel
+      (t := t)
+      (g := (Sum.elim id Fin.elim0 : Empty ⊕ Fin 0 → Empty))
+      (v := (default : Empty → M)))
+  have hv :
+      (default : Empty ⊕ Fin 0 → M) =
+        ((default : Empty → M) ∘ (Sum.elim id Fin.elim0)) :=
+    default_sum_eq_comp_default_empty (M := M)
+  simpa [closeTerm0, hv] using hrel.symm
+
+private lemma realize_func_const0
+    (struct : L.Anf.Structure M)
+    (c : L.Anf.Functions 0) :
+    FirstOrder.Language.Term.realize (M := M) (default : Empty ⊕ Fin 0 → M)
+      ((FirstOrder.Language.Term.func c default) : L.Anf.Term (Empty ⊕ Fin 0))
+      = struct.funMap c default := by
+  change struct.funMap c
+      (fun i : Fin 0 => FirstOrder.Language.Term.realize (M := M) default
+        ((default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)) i))
+    = struct.funMap c default
+  congr 1
+  funext i; exact Fin.elim0 i
+
+private lemma constructorPreimage_some_eq
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    {n : Nat} {f : L.Functions n} {f' : G.Functions n}
+    (hpre : R5A_ConstructorElim.constructorPreimage? ϕ f = some f') :
+    ϕ.onFunction (.inl f') = f := by
+  unfold R5A_ConstructorElim.constructorPreimage? at hpre
+  by_cases h : ∃ g' : G.Functions n, ϕ.onFunction (.inl g') = f
+  · simp [h] at hpre
+    simpa [hpre] using (Classical.choose_spec h)
+  · simp [h] at hpre
+
 /-! ### Easy direction of equisatisfiability
 
 With the strengthened hypothesis `groundTermsInEmbeddingImage ϕ.anf struct`,
@@ -980,28 +1036,544 @@ private theorem easy_infinitelyAcyclic_of_groundTermsInEmbeddingImage
   have hpull_eq : pullSelectorChain (G := G) g0 selector_chain = g0 :=
     e.injective heq
   have : gdepth g0 < gdepth g0 := by
-    simpa [hpull_eq] using hlt
+    simp [hpull_eq] at hlt
   exact (Nat.lt_irrefl _ this).elim
 
-/-- The post-rewrite theory is satisfied by the input structure under the
-    `groundTermsInEmbeddingImage` hypothesis. Concrete obligations
-    decompose along `rewrite ϕ Γ = R5A.rewrite ϕ (Γ ∪ excl ∪ const)`:
-    1. The R5A flattening preserves models on a per-sentence basis (no
-       preexisting lemma; the ANF shape of inputs makes most sentences
-       fixed points of `rewriteSentence`).
-    2. `Γ` is satisfied by hypothesis.
-    3. `exclusivityTheory` and `constantsTheory` are satisfied by
-       transporting `Tester.embed`/`testerMap` and `Selector.embed`
-       through the embedding's commuting square. -/
+/-- Sentence-level R5A soundness in the easy direction: if the input
+    structure satisfies `γ` and admits the QF_DT embedding, then it satisfies
+    every sentence produced by `R5A_ConstructorElim.rewriteSentence ϕ γ`.
+
+    For non-`equal`-of-`func`-of-`Sum.inl` shapes (and the `none` preimage
+    case), `rewriteSentence` is the identity and the conclusion is immediate
+    from `hγ`. The genuine work is the constructor case, where the rewrite
+    splits the equation `const = func (.inl f) ts` into a tester atom, a
+    rewritten constructor equation, and one selector equation per argument;
+    each of these follows from `hγ` together with the embedding's commuting
+    square applied to the canonical preimage of `realize const`. -/
+private theorem easy_R5A_rewriteSentence_sat
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (struct : L.Anf.Structure M)
+    (hgt : struct.groundTermsInEmbeddingImage ϕ.anf)
+    (γ : L.Anf.Sentence) (hγ : struct ⊨ γ) :
+    ∀ γ' ∈ R5A_ConstructorElim.rewriteSentence ϕ γ, struct ⊨ γ' := by
+  classical
+  cases γ with
+  | falsum =>
+      intro γ' hγ'
+      simp [R5A_ConstructorElim.rewriteSentence] at hγ'
+      subst hγ'; exact hγ
+  | equal const t =>
+      cases t with
+      | var v =>
+          intro γ' hγ'
+          simp [R5A_ConstructorElim.rewriteSentence] at hγ'
+          subst hγ'; exact hγ
+      | func f ts =>
+          cases f with
+          | inl f =>
+              cases hpre : R5A_ConstructorElim.constructorPreimage? ϕ f with
+              | some f' =>
+                  -- Rewrite splits into tester atom, rewritten constructor
+                  -- equation, and selector equations. Each is derived by
+                  -- transporting `hγ` through the embedding.
+                  rcases hgt with ⟨e, hsurj⟩
+                  letI : (QF_DT.Language G).Structure G.GroundTerm :=
+                    QF_DT.Structure G
+                  letI : (QF_DT.Language G).Structure M :=
+                    @FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct
+                  -- Bridge ϕ.onFunction (.inl f') = f.
+                  have hf : ϕ.onFunction (.inl f') = f :=
+                    constructorPreimage_some_eq (G := G) (L := L) ϕ hpre
+                  -- ϕ.anf.onFunction (.inl f') = .inl f in L.Anf.
+                  have hfanf : (ϕ.anf).onFunction (.inl f') = (.inl f : L.Anf.Functions _) := by
+                    show (Sum.inl (ϕ.onFunction (.inl f')) : L.Anf.Functions _)
+                       = .inl f
+                    rw [hf]
+                  -- For each i, get a preimage xs i of realize (ts i) under e.
+                  have hSum : (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+                      = (default : Empty ⊕ Fin 0 → M) := by
+                    funext x; cases x with
+                    | inl h => cases h
+                    | inr i => exact Fin.elim0 i
+                  have hxs : ∀ i, ∃ xi : G.GroundTerm,
+                      e xi = FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M)) (ts i) := by
+                    intro i
+                    obtain ⟨xi, hxi⟩ := hsurj (closeTerm0 (L := L) (ts i))
+                    refine ⟨xi, ?_⟩
+                    rw [hxi, hSum]
+                    exact (realize_closeTerm0 struct (ts i)).symm
+                  choose xs hxs_eq using hxs
+                  -- Realize const equals funMap (.inl f) (realize ∘ ts).
+                  -- Realize ts equals e ∘ xs.
+                  have hrts_eq :
+                      (fun i => FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M)) (ts i))
+                        = e ∘ xs := by
+                    funext i; exact (hxs_eq i).symm
+                  -- hγ unfolds to realize const = funMap (.inl f) (realize ∘ ts).
+                  have hγeq : FirstOrder.Language.Term.realize
+                      (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+                      (FirstOrder.Language.Term.func (Sum.inl f : L.Anf.Functions _) ts
+                        : L.Anf.Term (Empty ⊕ Fin 0))
+                      = struct.funMap (Sum.inl f : L.Anf.Functions _) (e ∘ xs) := by
+                    change struct.funMap _ _ = _
+                    rw [hrts_eq]
+                  -- realize const value.
+                  have hreal_const :
+                      FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+                        (const : L.Anf.Term (Empty ⊕ Fin 0))
+                      = struct.funMap (Sum.inl f : L.Anf.Functions _) (e ∘ xs) := by
+                    have hγ' : FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M)) const
+                        = FirstOrder.Language.Term.realize
+                            (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+                            (FirstOrder.Language.Term.func (Sum.inl f : L.Anf.Functions _) ts) := hγ
+                    rw [hγ', hγeq]
+                  -- e (.func f' xs) = struct.funMap (.inl f) (e ∘ xs).
+                  have hef_xs :
+                      e (FirstOrder.Language.Term.func f' xs : G.GroundTerm)
+                        = struct.funMap (Sum.inl f : L.Anf.Functions _) (e ∘ xs) := by
+                    have hmf := e.map_fun' (QF_DT.embedConstructor f') xs
+                    -- hmf : e (S.funMap (embedConstructor f') xs)
+                    --       = T.funMap (embedConstructor f') (e ∘ xs)
+                    -- Source side reduces to .func f' xs.
+                    have hsrc :
+                        (QF_DT.Structure G).funMap (QF_DT.embedConstructor f') xs
+                          = (FirstOrder.Language.Term.func f' xs : G.GroundTerm) := rfl
+                    -- Target reduct funMap reduces to struct.funMap (.inl f).
+                    have hredu :
+                        (ϕ.anf.reduct M).funMap (QF_DT.embedConstructor f') (e ∘ xs)
+                          = struct.funMap (Sum.inl f : L.Anf.Functions _) (e ∘ xs) := by
+                      change struct.funMap (ϕ.anf.onFunction (QF_DT.embedConstructor f')) (e ∘ xs) = _
+                      change struct.funMap (ϕ.anf.onFunction (Sum.inl f' : (QF_DT.Language G).Functions _)) (e ∘ xs) = _
+                      rw [hfanf]
+                    calc e (FirstOrder.Language.Term.func f' xs : G.GroundTerm)
+                        = e ((QF_DT.Structure G).funMap (QF_DT.embedConstructor f') xs) := by rw [hsrc]
+                      _ = (ϕ.anf.reduct M).funMap (QF_DT.embedConstructor f') (e ∘ xs) := hmf
+                      _ = struct.funMap (Sum.inl f : L.Anf.Functions _) (e ∘ xs) := hredu
+                  -- Get preimage g_const := .func f' xs of realize const.
+                  set g_const : G.GroundTerm := FirstOrder.Language.Term.func f' xs with hg_const_def
+                  have hg_const : e g_const = FirstOrder.Language.Term.realize
+                      (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+                      (const : L.Anf.Term (Empty ⊕ Fin 0)) := by
+                    rw [hg_const_def, hef_xs, hreal_const]
+                  -- Now decompose the rewriteSentence membership.
+                  intro γ' hγ'
+                  simp only [R5A_ConstructorElim.rewriteSentence, hpre,
+                    Set.mem_union, Set.mem_insert_iff, Set.mem_singleton_iff,
+                    Set.mem_setOf_eq] at hγ'
+                  rcases hγ' with (h_tst | h_eq) | ⟨i, hsel⟩
+                  · -- Tester atom case: γ' = .rel ((ϕ.anf).onRelation (Tester.embed ⟨_, f'⟩)) (fun _ => const)
+                    subst h_tst
+                    -- Realize the .rel sentence: struct.RelMap on (fun _ => realize const).
+                    -- Use e.map_rel' with arg (fun _ => g_const).
+                    show struct.RelMap (ϕ.anf.onRelation (QF_DT.Tester.embed ⟨_, f'⟩))
+                      (fun i : Fin 1 => FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M)) const)
+                    -- Source-side tester holds because g_const = .func f' xs.
+                    have hsrc_tst :
+                        (QF_DT.Structure G).RelMap (QF_DT.Tester.embed ⟨_, f'⟩)
+                          (fun _ : Fin 1 => g_const) := by
+                      rw [hg_const_def]
+                      change QF_DT.testerMap (G := G) ⟨_, f'⟩
+                        (FirstOrder.Language.Term.func f' xs)
+                      dsimp [QF_DT.testerMap]
+                    have hmr := e.map_rel' (QF_DT.Tester.embed ⟨_, f'⟩)
+                      (fun _ : Fin 1 => g_const)
+                    have htgt :
+                        struct.RelMap (ϕ.anf.onRelation (QF_DT.Tester.embed ⟨_, f'⟩))
+                          (e ∘ fun _ : Fin 1 => g_const) := hmr.2 hsrc_tst
+                    have hargs :
+                        (e ∘ fun _ : Fin 1 => g_const)
+                          = (fun _ : Fin 1 => FirstOrder.Language.Term.realize
+                              (Sum.elim (default : Empty → M) (default : Fin 0 → M)) const) := by
+                      funext i; exact hg_const
+                    rw [hargs] at htgt
+                    exact htgt
+                  · -- Rewritten constructor equation case.
+                    subst h_eq
+                    -- Goal: struct ⊨ .equal const (.func ((ϕ.anf).onFunction (.inl f')) ts)
+                    -- which equals hreal_const after rewriting (ϕ.anf).onFunction (.inl f') = .inl f.
+                    show FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M)) const
+                      = FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+                        (FirstOrder.Language.Term.func ((ϕ.anf).onFunction (.inl f')) ts)
+                    rw [hreal_const, hfanf]
+                    change _ = struct.funMap (Sum.inl f : L.Anf.Functions _) _
+                    rw [← hrts_eq]
+                  · -- Selector equation case: γ' = .equal (ts i) (.func ((ϕ.anf).onFunction (Selector.embed ⟨_, f', i⟩)) (fun _ => const))
+                    subst hsel
+                    show FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M)) (ts i)
+                      = FirstOrder.Language.Term.realize
+                        (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+                        (FirstOrder.Language.Term.func
+                          ((ϕ.anf).onFunction (QF_DT.Selector.embed ⟨_, f', i⟩))
+                          (fun _ => const))
+                    -- LHS = e (xs i) by hxs_eq.
+                    -- RHS = struct.funMap ((ϕ.anf).onFunction (Selector.embed ⟨_,f',i⟩))
+                    --         (fun _ => realize const).
+                    -- By e.map_fun', this equals e (selectorMap ⟨_,f',i⟩ g_const) = e (xs i).
+                    rw [← hxs_eq i]
+                    -- RHS unfolds via change.
+                    show e (xs i) = struct.funMap
+                        ((ϕ.anf).onFunction (QF_DT.Selector.embed ⟨_, f', i⟩))
+                        (fun j : Fin 1 => FirstOrder.Language.Term.realize
+                          (Sum.elim (default : Empty → M) (default : Fin 0 → M)) const)
+                    -- Replace realize const by e g_const.
+                    have hargs :
+                        (fun _ : Fin 1 => FirstOrder.Language.Term.realize
+                          (Sum.elim (default : Empty → M) (default : Fin 0 → M)) const)
+                          = (e ∘ fun _ : Fin 1 => g_const) := by
+                      funext j; exact hg_const.symm
+                    rw [hargs]
+                    -- Now use e.map_fun' for selector.
+                    have hmf := e.map_fun' (QF_DT.Selector.embed ⟨_, f', i⟩)
+                      (fun _ : Fin 1 => g_const)
+                    -- hmf : e (S.funMap (Selector.embed ⟨_,f',i⟩) (fun _ => g_const))
+                    --       = T.funMap (Selector.embed ⟨_,f',i⟩) (e ∘ fun _ => g_const)
+                    have hsrc :
+                        (QF_DT.Structure G).funMap (QF_DT.Selector.embed ⟨_, f', i⟩)
+                          (fun _ : Fin 1 => g_const)
+                          = QF_DT.selectorMap (G := G) ⟨_, f', i⟩ g_const := rfl
+                    have hsel_val :
+                        QF_DT.selectorMap (G := G) ⟨_, f', i⟩ g_const = xs i := by
+                      rw [hg_const_def]
+                      show (if h : (_ : ℕ) = _ then _ else _) = xs i
+                      simp
+                    have hredu :
+                        (ϕ.anf.reduct M).funMap (QF_DT.Selector.embed ⟨_, f', i⟩)
+                          (e ∘ fun _ : Fin 1 => g_const)
+                          = struct.funMap ((ϕ.anf).onFunction (QF_DT.Selector.embed ⟨_, f', i⟩))
+                            (e ∘ fun _ : Fin 1 => g_const) := rfl
+                    calc e (xs i)
+                        = e (QF_DT.selectorMap (G := G) ⟨_, f', i⟩ g_const) := by rw [hsel_val]
+                      _ = e ((QF_DT.Structure G).funMap (QF_DT.Selector.embed ⟨_, f', i⟩)
+                              (fun _ : Fin 1 => g_const)) := by rw [hsrc]
+                      _ = (ϕ.anf.reduct M).funMap (QF_DT.Selector.embed ⟨_, f', i⟩)
+                            (e ∘ fun _ : Fin 1 => g_const) := hmf
+                      _ = struct.funMap ((ϕ.anf).onFunction (QF_DT.Selector.embed ⟨_, f', i⟩))
+                            (e ∘ fun _ : Fin 1 => g_const) := hredu
+              | none =>
+                  intro γ' hγ'
+                  simp [R5A_ConstructorElim.rewriteSentence, hpre] at hγ'
+                  subst hγ'; exact hγ
+          | inr f =>
+              intro γ' hγ'
+              simp [R5A_ConstructorElim.rewriteSentence] at hγ'
+              subst hγ'; exact hγ
+  | rel R ts =>
+      intro γ' hγ'
+      simp [R5A_ConstructorElim.rewriteSentence] at hγ'
+      subst hγ'; exact hγ
+  | imp p q =>
+      intro γ' hγ'
+      simp [R5A_ConstructorElim.rewriteSentence] at hγ'
+      subst hγ'; exact hγ
+  | all p =>
+      intro γ' hγ'
+      simp [R5A_ConstructorElim.rewriteSentence] at hγ'
+      subst hγ'; exact hγ
+
+/-- The exclusivity theory is satisfied: for each mentioned constant `c`, the
+    interpretation of `c` corresponds via the embedding `e` to a unique
+    ground term `g`, whose head constructor `f` determines exactly one tester
+    `⟨_, f⟩` that fires; injectivity of `e` rules out any other tester
+    holding. -/
+private theorem easy_exclusivityTheory_sat
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (Γ : L.Anf.Theory)
+    (struct : L.Anf.Structure M)
+    (hgt : struct.groundTermsInEmbeddingImage ϕ.anf) :
+    struct ⊨ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ := by
+  classical
+  rcases hgt with ⟨e, hsurj⟩
+  letI : (QF_DT.Language G).Structure G.GroundTerm := QF_DT.Structure G
+  letI : (QF_DT.Language G).Structure M :=
+    @FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct
+  refine (FirstOrder.Language.Theory.model_iff _).2 ?_
+  intro γ hγ
+  rcases (Set.mem_image _ _ _).mp hγ with ⟨c, _hc, rfl⟩
+  -- Witness preimage of c via the embedding e.
+  obtain ⟨g_c, hg_c0⟩ :=
+    hsurj ((FirstOrder.Language.Term.func c default) : L.Anf.GroundTerm)
+  have hg_c : e g_c = struct.funMap c default := by
+    rw [hg_c0]
+    change struct.funMap c
+        (fun i : Fin 0 => FirstOrder.Language.Term.realize (M := M)
+          (default : Empty → M)
+          ((default : Fin 0 → L.Anf.Term Empty) i))
+      = struct.funMap c default
+    congr 1
+    funext i; exact Fin.elim0 i
+  -- Decompose g_c = .func head args.
+  -- Use exactlyOneTesterTrue_realize to reduce to producing a witness tester.
+  refine (R6_1_6_2_TesterElim.exactlyOneTesterTrue_realize struct ϕ c).mpr ?_
+  -- The witness is determined by the head of g_c.
+  match hg_c_form : g_c with
+  | .var v => exact v.elim
+  | @FirstOrder.Language.Term.func _ _ n head args =>
+    refine ⟨⟨n, head⟩, ?_⟩
+    refine (R6_1_6_2_TesterElim.exactlyThisTester_realize struct ϕ c ⟨n, head⟩).mpr ?_
+    refine ⟨?_, ?_⟩
+    · -- Tester atom for tst = ⟨n, head⟩ holds.
+      refine (R6_1_6_2_TesterElim.testerAtom_realize struct ϕ c ⟨n, head⟩).mpr ?_
+      -- testerMap ⟨n, head⟩ g_c holds because g_c is headed by head.
+      have htest_src :
+          (QF_DT.Structure G).RelMap (QF_DT.Tester.embed ⟨n, head⟩)
+            (fun _ : Fin 1 => g_c) := by
+        rw [hg_c_form]
+        change QF_DT.testerMap (G := G) ⟨n, head⟩
+          (FirstOrder.Language.Term.func head args)
+        dsimp [QF_DT.testerMap]
+      have hmr := e.map_rel' (QF_DT.Tester.embed ⟨n, head⟩) (fun _ : Fin 1 => g_c)
+      have htgt :
+          struct.RelMap (ϕ.anf.onRelation (QF_DT.Tester.embed ⟨n, head⟩))
+            (e ∘ fun _ : Fin 1 => g_c) := hmr.2 htest_src
+      have hargs : (e ∘ fun _ : Fin 1 => g_c)
+          = (fun _ : Fin 1 => struct.funMap c default) := by
+        funext i; rw [hg_c_form]; exact hg_c
+      rw [hargs] at htgt
+      exact htgt
+    · -- Uniqueness: any other tester is false.
+      intro tst' hne hatom
+      -- hatom gives us testerMap tst' g_c via reverse transport.
+      have hrel := (R6_1_6_2_TesterElim.testerAtom_realize struct ϕ c tst').mp hatom
+      have hargs : (fun _ : Fin 1 => struct.funMap c default)
+          = (e ∘ fun _ : Fin 1 => g_c) := by
+        funext i; rw [hg_c_form]; exact hg_c.symm
+      have hrel' :
+          struct.RelMap (ϕ.anf.onRelation (QF_DT.Tester.embed tst'))
+            (e ∘ fun _ : Fin 1 => g_c) := by rw [← hargs]; exact hrel
+      have hmr := e.map_rel' (QF_DT.Tester.embed tst') (fun _ : Fin 1 => g_c)
+      have hsrc :
+          (QF_DT.Structure G).RelMap (QF_DT.Tester.embed tst')
+            (fun _ : Fin 1 => g_c) := hmr.1 hrel'
+      have htest : QF_DT.testerMap (G := G) tst' g_c := by
+        simpa [QF_DT.relMap_Tester.embed] using hsrc
+      -- testerMap tst' g_c forces tst' = ⟨n, head⟩, contradiction.
+      apply hne
+      rw [hg_c_form] at htest
+      change (⟨n, head⟩ : Σ k, G.Functions k) = ⟨tst'.1, tst'.2⟩ at htest
+      rcases tst' with ⟨m, hd⟩
+      cases htest
+      rfl
+
+/-- The constants theory is satisfied: for each mentioned constant `c` and
+    each constant symbol `f` of `G`, the tester `⟨0, f⟩` fires on the
+    interpretation of `c` iff `c` and `f` interpret to the same element.
+    Both directions follow from the embedding's commuting square (the
+    forward direction also uses injectivity of `e`). -/
+private theorem easy_constantsTheory_sat
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (Γ : L.Anf.Theory)
+    (struct : L.Anf.Structure M)
+    (hgt : struct.groundTermsInEmbeddingImage ϕ.anf) :
+    struct ⊨ R6_1_6_2_TesterElim.constantsTheory ϕ Γ := by
+  classical
+  rcases hgt with ⟨e, hsurj⟩
+  letI : (QF_DT.Language G).Structure G.GroundTerm := QF_DT.Structure G
+  letI : (QF_DT.Language G).Structure M :=
+    @FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf M struct
+  let _ := Fintype.ofFinite (G.Functions 0)
+  refine (FirstOrder.Language.Theory.model_iff _).2 ?_
+  intro γ hγ
+  rcases (Set.mem_image _ _ _).mp hγ with ⟨c, _hc, rfl⟩
+  -- Witness preimage of c via the embedding e.
+  obtain ⟨g_c, hg_c0⟩ :=
+    hsurj ((FirstOrder.Language.Term.func c default) : L.Anf.GroundTerm)
+  have hg_c : e g_c = struct.funMap c default := by
+    rw [hg_c0]
+    change struct.funMap c
+        (fun i : Fin 0 => FirstOrder.Language.Term.realize (M := M)
+          (default : Empty → M)
+          ((default : Fin 0 → L.Anf.Term Empty) i))
+      = struct.funMap c default
+    congr 1
+    funext i; exact Fin.elim0 i
+  -- Reduce the iInf to a per-`f` obligation.
+  show struct ⊨ R6_1_6_2_TesterElim.testerSemanticsForConstant ϕ c
+  simp only [R6_1_6_2_TesterElim.testerSemanticsForConstant,
+    FirstOrder.Language.Sentence.Realize,
+    FirstOrder.Language.Formula.Realize,
+    FirstOrder.Language.BoundedFormula.iInf,
+    FirstOrder.Language.BoundedFormula.realize_foldr_inf]
+  intro φ hφ
+  rcases List.mem_map.mp hφ with ⟨f, _, rfl⟩
+  -- Goal: realize ((tester ⟹ eqConst) ⊓ (eqConst ⟹ tester))
+  -- Rewrite both directions in terms of struct.RelMap / struct.funMap.
+  simp only [FirstOrder.Language.BoundedFormula.realize_inf,
+    FirstOrder.Language.BoundedFormula.realize_imp]
+  refine ⟨?_, ?_⟩
+  · -- tester ⟹ eqConst
+    intro htester
+    -- htester : struct ⊨ testerAtom ϕ c ⟨0, f⟩
+    have hrel := (R6_1_6_2_TesterElim.testerAtom_realize struct ϕ c ⟨0, f⟩).mp htester
+    -- Transport along e to the source structure.
+    have hargs :
+        ((fun _ : Fin 1 => struct.funMap c default))
+          = (e ∘ fun _ : Fin 1 => g_c) := by
+      funext i; simp [hg_c]
+    have hrel_src :
+        (QF_DT.Structure G).RelMap (QF_DT.Tester.embed ⟨0, f⟩)
+          (fun _ : Fin 1 => g_c) := by
+      have hmr := e.map_rel' (QF_DT.Tester.embed ⟨0, f⟩) (fun _ : Fin 1 => g_c)
+      apply hmr.1
+      change struct.RelMap (ϕ.anf.onRelation (QF_DT.Tester.embed ⟨0, f⟩))
+        (e ∘ fun _ : Fin 1 => g_c)
+      rw [← hargs]; exact hrel
+    have htest : QF_DT.testerMap (G := G) ⟨0, f⟩ g_c := by
+      simpa [QF_DT.relMap_Tester.embed] using hrel_src
+    -- testerMap forces g_c = .func f default.
+    have hg_c_eq : g_c = (FirstOrder.Language.Term.func f default : G.GroundTerm) := by
+      cases g_c with
+      | var v => cases v
+      | @func n f' ts =>
+          dsimp [QF_DT.testerMap] at htest
+          obtain ⟨rfl, hf⟩ : n = 0 ∧ HEq f' f := by
+            refine ⟨?_, ?_⟩
+            · exact congrArg Sigma.fst htest
+            · exact (Sigma.mk.inj_iff.mp htest).2
+          have hf' : f' = f := eq_of_heq hf
+          subst hf'
+          congr 1
+          funext i; exact Fin.elim0 i
+    -- Now translate e g_c into struct.funMap (ϕ.anf.onFunction (.inl f)) default.
+    have hef : e (FirstOrder.Language.Term.func f default : G.GroundTerm)
+        = struct.funMap (ϕ.anf.onFunction (.inl f)) default := by
+      have hmf := e.map_fun' (QF_DT.embedConstructor f)
+        (default : Fin 0 → G.GroundTerm)
+      have h1 : (QF_DT.Structure G).funMap (QF_DT.embedConstructor f)
+          (default : Fin 0 → G.GroundTerm)
+          = (FirstOrder.Language.Term.func f default : G.GroundTerm) := rfl
+      have h2 : (e ∘ (default : Fin 0 → G.GroundTerm)) = (default : Fin 0 → M) := by
+        funext i; exact Fin.elim0 i
+      have hmf' : e (FirstOrder.Language.Term.func f default : G.GroundTerm)
+          = (ϕ.anf.reduct M).funMap (QF_DT.embedConstructor f) (default : Fin 0 → M) := by
+        rw [← h1, ← h2]; exact hmf
+      exact hmf'
+    -- Conclude eqConst.
+    show FirstOrder.Language.Term.realize (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+          (FirstOrder.Language.Term.func c default : L.Anf.Term (Empty ⊕ Fin 0))
+        = FirstOrder.Language.Term.realize (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+          (FirstOrder.Language.Term.func (ϕ.anf.onFunction (.inl f)) default
+            : L.Anf.Term (Empty ⊕ Fin 0))
+    have hSum : (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+        = (default : Empty ⊕ Fin 0 → M) := by
+      funext x; cases x with
+      | inl h => cases h
+      | inr i => exact Fin.elim0 i
+    rw [hSum, realize_func_const0 (M := M) struct c,
+        realize_func_const0 (M := M) struct (ϕ.anf.onFunction (.inl f)),
+        ← hef, ← hg_c_eq, hg_c]
+  · -- eqConst ⟹ tester
+    intro heq
+    -- heq is the equality of realizations.
+    have heq' : struct.funMap c default
+          = struct.funMap (ϕ.anf.onFunction (.inl f)) default := by
+      have hSum : (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+          = (default : Empty ⊕ Fin 0 → M) := by
+        funext x; cases x with
+        | inl h => cases h
+        | inr i => exact Fin.elim0 i
+      have heq2 : FirstOrder.Language.Term.realize (M := M)
+            (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+            ((FirstOrder.Language.Term.func c default) : L.Anf.Term (Empty ⊕ Fin 0))
+          = FirstOrder.Language.Term.realize (M := M)
+            (Sum.elim (default : Empty → M) (default : Fin 0 → M))
+            ((FirstOrder.Language.Term.func (ϕ.anf.onFunction (.inl f)) default)
+              : L.Anf.Term (Empty ⊕ Fin 0)) := heq
+      rw [hSum] at heq2
+      rw [← realize_func_const0 (M := M) struct c,
+          ← realize_func_const0 (M := M) struct (ϕ.anf.onFunction (.inl f))]
+      exact heq2
+    -- Conclude testerAtom.
+    refine (R6_1_6_2_TesterElim.testerAtom_realize struct ϕ c ⟨0, f⟩).mpr ?_
+    -- Use e applied to (.func f default).
+    have hef : e (FirstOrder.Language.Term.func f default : G.GroundTerm)
+        = struct.funMap (ϕ.anf.onFunction (.inl f)) default := by
+      have hmf := e.map_fun' (QF_DT.embedConstructor f)
+        (default : Fin 0 → G.GroundTerm)
+      have h1 : (QF_DT.Structure G).funMap (QF_DT.embedConstructor f)
+          (default : Fin 0 → G.GroundTerm)
+          = (FirstOrder.Language.Term.func f default : G.GroundTerm) := rfl
+      have h2 : (e ∘ (default : Fin 0 → G.GroundTerm)) = (default : Fin 0 → M) := by
+        funext i; exact Fin.elim0 i
+      rw [← h1, ← h2]; exact hmf
+    have hsrc_rel :
+        (QF_DT.Structure G).RelMap (QF_DT.Tester.embed ⟨0, f⟩)
+          (fun _ : Fin 1 => (FirstOrder.Language.Term.func f default : G.GroundTerm)) := by
+      change QF_DT.testerMap (G := G) ⟨0, f⟩
+        (FirstOrder.Language.Term.func f default)
+      dsimp [QF_DT.testerMap]
+    have hmr := e.map_rel' (QF_DT.Tester.embed ⟨0, f⟩)
+      (fun _ : Fin 1 => (FirstOrder.Language.Term.func f default : G.GroundTerm))
+    have htgt_rel :
+        struct.RelMap (ϕ.anf.onRelation (QF_DT.Tester.embed ⟨0, f⟩))
+          (e ∘ (fun _ : Fin 1 =>
+            (FirstOrder.Language.Term.func f default : G.GroundTerm))) :=
+      hmr.2 hsrc_rel
+    have hargs :
+        (e ∘ (fun _ : Fin 1 =>
+            (FirstOrder.Language.Term.func f default : G.GroundTerm)))
+          = (fun _ : Fin 1 => struct.funMap c default) := by
+      funext i; simp [hef, heq']
+    rw [hargs] at htgt_rel
+    exact htgt_rel
+
 private theorem easy_satisfies_rewrite_of_groundTermsInEmbeddingImage
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (Γ : L.Anf.Theory)
     (struct : L.Anf.Structure M)
-    (_hgt : struct.groundTermsInEmbeddingImage ϕ.anf)
-    (_hΓ : struct ⊨ Γ) :
+    (hgt : struct.groundTermsInEmbeddingImage ϕ.anf)
+    (hΓ : struct ⊨ Γ) :
     struct ⊨ rewrite ϕ Γ := by
-  sorry
+  classical
+  -- First, satisfy the R6 rewrite, then lift through R5A on a per-sentence basis.
+  have hR6Γ : struct ⊨ Γ := hΓ
+  have hR6excl : struct ⊨ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ :=
+    easy_exclusivityTheory_sat (M := M) ϕ Γ struct hgt
+  have hR6const : struct ⊨ R6_1_6_2_TesterElim.constantsTheory ϕ Γ :=
+    easy_constantsTheory_sat (M := M) ϕ Γ struct hgt
+  -- Each sentence of `R6_1_6_2_TesterElim.rewrite ϕ Γ` is satisfied.
+  have hR6 : ∀ γ ∈ R6_1_6_2_TesterElim.rewrite ϕ Γ, struct ⊨ γ := by
+    intro γ hγ
+    have hmem :
+        γ ∈ Γ ∨
+        γ ∈ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ ∨
+        γ ∈ R6_1_6_2_TesterElim.constantsTheory ϕ Γ := by
+      have hγ' :
+          (γ ∈ Γ ∨ γ ∈ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ) ∨
+          γ ∈ R6_1_6_2_TesterElim.constantsTheory ϕ Γ := by
+        simpa [R6_1_6_2_TesterElim.rewrite, Set.mem_union] using hγ
+      rcases hγ' with h12 | h3
+      · rcases h12 with h1 | h2
+        · exact Or.inl h1
+        · exact Or.inr (Or.inl h2)
+      · exact Or.inr (Or.inr h3)
+    rcases hmem with h1 | h2 | h3
+    · exact (FirstOrder.Language.Theory.model_iff (T := Γ)).1 hΓ γ h1
+    · exact (FirstOrder.Language.Theory.model_iff
+        (T := R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ)).1 hR6excl γ h2
+    · exact (FirstOrder.Language.Theory.model_iff
+        (T := R6_1_6_2_TesterElim.constantsTheory ϕ Γ)).1 hR6const γ h3
+  -- Now lift through the R5A rewrite.
+  refine (FirstOrder.Language.Theory.model_iff (T := rewrite ϕ Γ)).2 ?_
+  intro γ' hγ'
+  -- `γ' ∈ R5A.rewrite ϕ (R6.rewrite ϕ Γ)` unfolds to: ∃ γ ∈ R6.rewrite ϕ Γ, γ' ∈ R5A.rewriteSentence ϕ γ.
+  have : ∃ γ ∈ R6_1_6_2_TesterElim.rewrite ϕ Γ,
+      γ' ∈ R5A_ConstructorElim.rewriteSentence ϕ γ := by
+    simpa [rewrite, R5A_ConstructorElim.rewrite, Set.mem_iUnion]
+      using hγ'
+  rcases this with ⟨γ, hγ, hγ'mem⟩
+  exact easy_R5A_rewriteSentence_sat (M := M) ϕ struct hgt γ (hR6 γ hγ) γ' hγ'mem
 
 theorem equisatisfiability_easy
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
