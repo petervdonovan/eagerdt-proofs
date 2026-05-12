@@ -358,26 +358,33 @@ namespace State
     that the recursion preserves. -/
 def Realizable (ϕ : (QF_DT.Language G) →ᴸ L) (s : @State G L) : Prop :=
   ∃ struct : L.Anf.Structure G.GroundTerm,
-    struct.containsDatatypes ϕ.anf ∧
+    struct.groundTermsInEmbeddingImage ϕ.anf ∧
     (∀ p ∈ s.C, struct.funMap p.1 default = p.2) ∧
     struct ⊨ s.query
 
 end State
 
-/-- Invariant: every sentence still in `s.query` mentions at least one
-    constant whose witness class is still in `s.pending`. When `pending = []`
-    this forces `s.query = ∅`. -/
-def Invariant (s : @State G L) : Prop :=
-  ∀ γ ∈ s.query,
-    ∃ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ s.pending
+/-- Invariant: (a) every sentence still in `s.query` mentions at least one
+    constant whose witness class is still in `s.pending` (when `pending = []`
+    this forces `s.query = ∅`); (b) the partial assignment `s.C` is
+    functional (no constant gets two distinct ground-term commitments);
+    (c) committed constants are *not* in the image of `ϕ.anf` (image
+    symbols have a fixed interpretation coming from the QF_DT term model). -/
+def Invariant (ϕ : (QF_DT.Language G) →ᴸ L) (s : @State G L) : Prop :=
+  (∀ γ ∈ s.query,
+      ∃ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ s.pending) ∧
+  (∀ p ∈ s.C, ∀ q ∈ s.C, p.1 = q.1 → p.2 = q.2) ∧
+  (∀ p ∈ s.C, ¬ ∃ g : (QF_DT.Language G).Functions 0,
+      ϕ.anf.onFunction g = p.1)
 
 theorem invariant_pending_empty
-    (s : @State G L) (hI : Invariant s) (hpending : s.pending = []) :
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (s : @State G L) (hI : Invariant ϕ s) (hpending : s.pending = []) :
     s.query = ∅ := by
   ext γ
   simp only [Set.mem_empty_iff_false, iff_false]
   intro hγ
-  rcases hI γ hγ with ⟨c, _, hcp⟩
+  rcases hI.1 γ hγ with ⟨c, _, hcp⟩
   rw [hpending] at hcp
   simp at hcp
 
@@ -398,7 +405,12 @@ def IsValidCommitment
     { C := s.C ++ commits, query := query', pending := cs }
   (post.Realizable ϕ → s.Realizable ϕ) ∧
   (∀ γ ∈ query',
-    ∃ c' ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c' ∈ cs)
+    ∃ c' ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c' ∈ cs) ∧
+  -- Functionality preserved.
+  (∀ p ∈ post.C, ∀ q ∈ post.C, p.1 = q.1 → p.2 = q.2) ∧
+  -- No-image preserved.
+  (∀ p ∈ post.C, ¬ ∃ g : (QF_DT.Language G).Functions 0,
+      ϕ.anf.onFunction g = p.1)
 
 /-- The single algorithmic content of the model construction: under the
     `Invariant` hypothesis, a valid commitment exists for the head of the
@@ -410,7 +422,7 @@ def IsValidCommitment
 theorem commit_exists
     (ϕ : (QF_DT.Language G) →ᴸ L) (struct_w : L.Anf.Structure Mw)
     (s : @State G L) (c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
-    (_hp : s.pending = c :: cs) (_hI : Invariant s) :
+    (_hp : s.pending = c :: cs) (_hI : Invariant ϕ s) :
     ∃ commits query',
       IsValidCommitment ϕ struct_w s c cs commits query' := sorry
 
@@ -420,11 +432,11 @@ noncomputable def commitForHead
     (s : @State G L) (c : L.Anf.Functions 0) :
     @PartialAssignment G L × L.Anf.Theory :=
   open Classical in
-  if h : ∃ cs, s.pending = c :: cs ∧ Invariant s
+  if h : ∃ cs, s.pending = c :: cs ∧ Invariant ϕ s
     then
       let cs := h.choose
       let hp : s.pending = c :: cs := h.choose_spec.1
-      let hI : Invariant s := h.choose_spec.2
+      let hI : Invariant ϕ s := h.choose_spec.2
       let ex := commit_exists ϕ struct_w s c cs hp hI
       (ex.choose, ex.choose_spec.choose)
     else ([], s.query)
@@ -452,7 +464,7 @@ theorem commitForHead_spec
     (s : @State G L)
     (c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
     (hp : s.pending = c :: cs)
-    (hI : Invariant s) :
+    (hI : Invariant ϕ s) :
     let post : @State G L :=
       { C := s.C ++ (commitForHead ϕ struct_w s c).1,
         query := (commitForHead ϕ struct_w s c).2,
@@ -460,9 +472,12 @@ theorem commitForHead_spec
     (post.Realizable ϕ → s.Realizable ϕ) ∧
     (∀ γ ∈ post.query,
         ∃ c' ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ,
-          c' ∈ cs) := by
+          c' ∈ cs) ∧
+    (∀ p ∈ post.C, ∀ q ∈ post.C, p.1 = q.1 → p.2 = q.2) ∧
+    (∀ p ∈ post.C, ¬ ∃ g : (QF_DT.Language G).Functions 0,
+        ϕ.anf.onFunction g = p.1) := by
   -- Unfold `commitForHead` along the `if` branch where the existence holds.
-  have hex : ∃ cs', s.pending = c :: cs' ∧ Invariant s := ⟨cs, hp, hI⟩
+  have hex : ∃ cs', s.pending = c :: cs' ∧ Invariant ϕ s := ⟨cs, hp, hI⟩
   -- Witness identification: `hex.choose` may differ from `cs`, but
   -- `s.pending = c :: hex.choose` together with `s.pending = c :: cs`
   -- forces `hex.choose = cs`.
@@ -476,7 +491,7 @@ theorem commitForHead_spec
   -- Replace `hex.choose` by `cs` everywhere.
   set cs' := hex.choose with hcs_def
   set hp' : s.pending = c :: cs' := hex.choose_spec.1
-  set hI' : Invariant s := hex.choose_spec.2
+  set hI' : Invariant ϕ s := hex.choose_spec.2
   have ex := commit_exists ϕ struct_w s c cs' hp' hI'
   have hspec := ex.choose_spec.choose_spec
   -- `hspec` is `IsValidCommitment ϕ struct_w s c cs' commits query'`, but
@@ -490,7 +505,7 @@ theorem commitForHead_spec
 theorem reduce_sound
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
-    (s : @State G L) (hI : Invariant s) :
+    (s : @State G L) (hI : Invariant ϕ s) :
     (reduce (G := G) (L := L) ϕ struct_w s).Realizable ϕ →
       s.Realizable ϕ := by
   unfold reduce
@@ -520,30 +535,145 @@ theorem reduce_decreases
 theorem reduce_preserves_invariant
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
-    (s : @State G L) (hI : Invariant s) :
-    Invariant (reduce (G := G) (L := L) ϕ struct_w s) := by
-  unfold reduce Invariant
+    (s : @State G L) (hI : Invariant ϕ s) :
+    Invariant ϕ (reduce (G := G) (L := L) ϕ struct_w s) := by
+  unfold reduce
   match hp : s.pending with
   | [] =>
       -- post-state equals s, so the invariant transports trivially.
-      intro γ hγ
-      have := hI γ (by simpa [hp] using hγ)
-      simp [hp] at this
+      refine ⟨?_, ?_, ?_⟩
+      · intro γ hγ
+        have := hI.1 γ (by simpa [hp] using hγ)
+        simp [hp] at this
+      · simpa using hI.2.1
+      · simpa using hI.2.2
   | c :: cs =>
-      intro γ hγ
-      rcases (commitForHead_spec ϕ struct_w s c cs hp hI).2 γ hγ with ⟨c', hc'1, hc'2⟩
-      exact ⟨c', hc'1, hc'2⟩
+      have hspec := commitForHead_spec ϕ struct_w s c cs hp hI
+      refine ⟨?_, ?_, ?_⟩
+      · intro γ hγ
+        rcases hspec.2.1 γ hγ with ⟨c', hc'1, hc'2⟩
+        exact ⟨c', hc'1, hc'2⟩
+      · exact hspec.2.2.1
+      · exact hspec.2.2.2
 
 /-- Base case of `solve`: when the residual query is empty, build the final
     structure on `G.GroundTerm` interpreting the committed constants and
-    admitting the QF_DT embedding. -/
+    admitting the QF_DT embedding.
+
+    Construction (per `plan-modelConstruction.prompt.md`, line 4 simplifying
+    assumption): expand the canonical QF_DT term model `QF_DT.Structure G`
+    along `ϕ.anf` (this requires `ϕ` injective and gives the right values
+    on every `ϕ.anf`-image symbol, so `containsDatatypes` holds). On the
+    finitely many ANF constants committed in `s.C` (which are all *outside*
+    the `ϕ.anf` image by `Invariant`), override the `funMap` to return the
+    committed ground term. Functionality of `s.C` (also from `Invariant`)
+    makes the override well-defined. -/
 noncomputable def baseCase
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
     [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (_struct_w : L.Anf.Structure Mw)
-    (s : @State G L) (_hempty : s.query = ∅) :
-    s.Realizable ϕ := sorry
+    (s : @State G L) (_hempty : s.query = ∅)
+    (hI : Invariant ϕ s)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ) :
+    s.Realizable ϕ := by
+  classical
+  -- Project the relevant clauses out of the invariant.
+  have hCfun : ∀ p ∈ s.C, ∀ q ∈ s.C, p.1 = q.1 → p.2 = q.2 := hI.2.1
+  have hCnoImg : ∀ p ∈ s.C, ¬ ∃ g : (QF_DT.Language G).Functions 0,
+      ϕ.anf.onFunction g = p.1 := hI.2.2
+  -- `ϕ.anf` is injective whenever `ϕ` is, because `LHom.anf` post-composes
+  -- with `Sum.inl` (an injection).
+  have hInjAnf : FirstOrder.Language.LHom.Injective ϕ.anf := by
+    refine ⟨?_, ?_⟩
+    · intro n f₁ f₂ h
+      exact hInj.onFunction (Sum.inl_injective h)
+    · intro n R₁ R₂ h
+      exact hInj.onRelation (Sum.inl_injective h)
+  -- Base structure obtained by expanding the QF_DT term model along `ϕ.anf`.
+  -- We pass `QF_DT.Structure G` explicitly via `@`-form (rather than via a
+  -- `letI`) so that the only typeclass instance of
+  -- `(QF_DT.Language G).Structure G.GroundTerm` later visible to elaboration
+  -- is the one carried by the embedding's explicit source argument.
+  let baseStruct : L.Anf.Structure G.GroundTerm :=
+    @Reduct.expandAlong _ _ ϕ.anf hInjAnf G.GroundTerm _ (QF_DT.Structure G)
+  have hreduct_base : ϕ.anf.reduct G.GroundTerm = QF_DT.Structure G :=
+    @Reduct.reduct_expandAlong _ _ ϕ.anf hInjAnf G.GroundTerm _ (QF_DT.Structure G)
+  -- Override `funMap` on arity-0 symbols committed in `s.C`.
+  let struct : L.Anf.Structure G.GroundTerm := {
+    funMap := fun {n} f xs =>
+      match n, f, xs with
+      | 0, c, xs =>
+          if h : ∃ p ∈ s.C, p.1 = c then h.choose.2
+          else baseStruct.funMap c xs
+      | _+1, f, xs => baseStruct.funMap f xs
+    RelMap := fun {_} R xs => baseStruct.RelMap R xs
+  }
+  -- Show the structure agrees with `baseStruct` on every `ϕ.anf`-image
+  -- function symbol; this is the key fact for `containsDatatypes`.
+  have hfun_image : ∀ {n} (g : (QF_DT.Language G).Functions n)
+      (xs : Fin n → G.GroundTerm),
+      struct.funMap (ϕ.anf.onFunction g) xs = baseStruct.funMap (ϕ.anf.onFunction g) xs := by
+    intro n g xs
+    cases n with
+    | zero =>
+        -- s.C does not contain any `ϕ.anf`-image symbol, so the `else` branch fires.
+        change (if h : ∃ p ∈ s.C, p.1 = ϕ.anf.onFunction g then h.choose.2
+                else baseStruct.funMap (ϕ.anf.onFunction g) xs)
+              = baseStruct.funMap (ϕ.anf.onFunction g) xs
+        have hneg : ¬ ∃ p ∈ s.C, p.1 = ϕ.anf.onFunction g := by
+          rintro ⟨p, hp, hpeq⟩
+          exact hCnoImg p hp ⟨g, hpeq.symm⟩
+        rw [dif_neg hneg]
+    | succ n =>
+        rfl
+  refine ⟨struct, ?_, ?_, ?_⟩
+  · -- groundTermsInEmbeddingImage: identity is the embedding witness, and
+    -- since the source and target carriers both literally equal `G.GroundTerm`,
+    -- the surjectivity-of-realizations clause is dispatched by `g := realize t`.
+    refine ⟨?_, ?_⟩
+    · -- The embedding (identity).
+      refine
+        (@FirstOrder.Language.Embedding.mk (QF_DT.Language G)
+          G.GroundTerm G.GroundTerm
+          (QF_DT.Structure G)
+          (@FirstOrder.Language.LHom.reduct _ _ ϕ.anf G.GroundTerm struct)
+          ⟨id, Function.injective_id⟩ ?_ ?_)
+      · intro n g xs
+        change (QF_DT.Structure G).funMap g xs
+              = struct.funMap (ϕ.anf.onFunction g) xs
+        rw [hfun_image g xs]
+        have hfm : baseStruct.funMap (ϕ.anf.onFunction g) xs
+                = (@FirstOrder.Language.LHom.reduct _ _ ϕ.anf G.GroundTerm baseStruct).funMap g xs := rfl
+        rw [hfm, hreduct_base]
+      · intro n R xs
+        change baseStruct.RelMap (ϕ.anf.onRelation R) (id ∘ xs)
+            ↔ (QF_DT.Structure G).RelMap R xs
+        have hrm : baseStruct.RelMap (ϕ.anf.onRelation R) xs
+                ↔ (@FirstOrder.Language.LHom.reduct _ _ ϕ.anf G.GroundTerm baseStruct).RelMap R xs :=
+          Iff.rfl
+        rw [show (id : G.GroundTerm → G.GroundTerm) ∘ xs = xs from rfl, hrm,
+            hreduct_base]
+    · -- Surjectivity of realizations onto the embedding image: trivial since
+      -- the embedding is `id` and the carrier is `G.GroundTerm`.
+      intro t
+      refine ⟨@FirstOrder.Language.Term.realize L.Anf G.GroundTerm struct Empty default t, ?_⟩
+      rfl
+  · -- Each committed pair `(c, t) ∈ s.C` is interpreted as `t`.
+    intro p hp
+    -- Definitional unfolding of `struct.funMap` on arity-0:
+    have hex : ∃ q ∈ s.C, q.1 = p.1 := ⟨p, hp, rfl⟩
+    show (if h : ∃ q ∈ s.C, q.1 = p.1 then h.choose.2
+          else baseStruct.funMap p.1 default) = p.2
+    rw [dif_pos hex]
+    -- `hex.choose ∈ s.C` and `hex.choose.1 = p.1`, so by functionality
+    -- `hex.choose.2 = p.2`.
+    have hch_mem : hex.choose ∈ s.C := hex.choose_spec.1
+    have hch_eq : hex.choose.1 = p.1 := hex.choose_spec.2
+    exact hCfun hex.choose hch_mem p hp hch_eq
+  · -- The residual query is empty, so satisfaction is vacuous.
+    rw [_hempty]
+    exact ⟨fun γ hγ => hγ.elim⟩
 
 /-- The recursive solver: given an invariant-respecting state, produce a
     realizing structure. Recursion is on `s.pending.length`. -/
@@ -553,17 +683,18 @@ noncomputable def solve
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
     (s : @State G L)
-    (hI : Invariant s) :
+    (hI : Invariant ϕ s)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ) :
     s.Realizable ϕ := by
   by_cases hp : s.pending = []
-  · have hempty : s.query = ∅ := invariant_pending_empty s hI hp
-    exact baseCase ϕ struct_w s hempty
-  · have hI' : Invariant (reduce (G := G) (L := L) ϕ struct_w s) :=
+  · have hempty : s.query = ∅ := invariant_pending_empty ϕ s hI hp
+    exact baseCase ϕ struct_w s hempty hI hInj
+  · have hI' : Invariant ϕ (reduce (G := G) (L := L) ϕ struct_w s) :=
       reduce_preserves_invariant ϕ struct_w s hI
     have hdec :
         (reduce (G := G) (L := L) ϕ struct_w s).pending.length < s.pending.length :=
       reduce_decreases ϕ struct_w s hp
-    have ih := solve ϕ struct_w (reduce (G := G) (L := L) ϕ struct_w s) hI'
+    have ih := solve ϕ struct_w (reduce (G := G) (L := L) ϕ struct_w s) hI' hInj
     exact reduce_sound ϕ struct_w s hI ih
 termination_by s.pending.length
 
@@ -624,127 +755,114 @@ theorem initialState_C_empty
 
 theorem initialState_invariant
     (Γ : L.Anf.Theory) (struct_w : L.Anf.Structure Mw)
+    (ϕ : (QF_DT.Language G) →ᴸ L)
     (hex : ∃ l : List (L.Anf.Functions 0),
       ∀ γ ∈ Γ, ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ l)
     (hmentions : ∀ γ ∈ Γ,
       (R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ).Nonempty) :
-    Invariant (initialState (G := G) (L := L) Γ struct_w) := by
-  intro γ hγ
-  rcases hmentions γ hγ with ⟨c, hc⟩
-  exact ⟨c, hc, initialPending_covers_mentioned Γ struct_w hex hγ hc⟩
+    Invariant ϕ (initialState (G := G) (L := L) Γ struct_w) := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro γ hγ
+    rcases hmentions γ hγ with ⟨c, hc⟩
+    exact ⟨c, hc, initialPending_covers_mentioned Γ struct_w hex hγ hc⟩
+  · -- C is empty in the initial state, so functionality is vacuous.
+    intro p hp
+    cases hp
+  · intro p hp
+    cases hp
 
 end ModelConstruction
 
+section Equisat
+
+-- For the equisatisfiability theorems we constrain everything to `Type 0`:
+-- this avoids universe acrobatics (the hard direction's witness lives on
+-- `G.GroundTerm`, which sits in the same universe as `G.Functions 0`).
+-- The original SMT-LIB workflow only needs `G` whose function/relation
+-- symbols are concrete types, so this is not a real restriction.
+variable {G : FirstOrder.Language.{0, 0}} {L : FirstOrder.Language}
+variable {M : Type 0}
+
 /-! ### Easy direction of equisatisfiability
 
-A model of `Γ` whose carrier contains the QF_DT datatypes already gives a
-model of `rewrite ϕ Γ` that is infinitely acyclic. This direction is
-unconditional in the rewrite, since the added exclusivity and constants
-axioms are satisfied by any structure that embeds the free QF_DT model.
+With the strengthened hypothesis `groundTermsInEmbeddingImage ϕ.anf struct`,
+the input model itself can serve as the post-rewrite witness. The QF_DT
+embedding `e` is forced to act canonically on selector applications (by
+the embedding's commuting-square law), and every ANF constant `c` has a
+designated ground-term preimage `g_c` with `e g_c = struct.funMap c default`.
+The added axioms then hold:
 
-The outer `rewrite ϕ Γ` is the composition
-`R5A_ConstructorElim.rewrite ϕ ∘ R6_1_6_2_TesterElim.rewrite ϕ`, so this
-decomposes into:
-1. `R6_1_6_2_TesterElim.rewrite` adds exclusivity + constants axioms.
-2. `R5A_ConstructorElim.rewrite` then performs per-sentence flattening
-   via `rewriteSentence`.
-Each step has its own preservation lemma below. -/
+  · `infinitelyAcyclic`: any selector chain through image elements
+    corresponds, via `e`, to a canonical selector chain on `G.GroundTerm`
+    (which strictly decreases term depth, hence is acyclic).
+  · `exclusivityTheory`: tester relations on `e g_c` correspond to
+    `testerMap` on `g_c`, of which exactly one fires.
+  · `constantsTheory`: similarly, `tester_f(c) ↔ c = f` reduces to
+    `testerMap (.0,f) g_c ↔ g_c = .func f default`, both sides
+    equivalent under `e`'s injectivity.
+  · `R5A.rewriteSentence`: the per-sentence flattening preserves models
+    in any structure that satisfies the original sentence. -/
 
-/-- Pass 1 of the easy direction: any structure satisfying `Γ` whose
-    carrier admits the QF_DT embedding also satisfies the
-    exclusivity + constants axioms added by `R6_1_6_2_TesterElim.rewrite`.
-
-    The plan-content here is purely about the free term model on
-    `G.GroundTerm`: every element is uniquely a constructor application,
-    and selectors / testers behave accordingly. -/
-theorem easy_pass_R6
-    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    (Γ : L.Anf.Theory) (ϕ : (QF_DT.Language G) →ᴸ L)
-    (struct : L.Anf.Structure G.GroundTerm)
-    (_hcd : struct.containsDatatypes ϕ.anf)
-    (hΓ : struct ⊨ Γ)
-    (hExcl : struct ⊨ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ)
-    (hConst : struct ⊨ R6_1_6_2_TesterElim.constantsTheory ϕ Γ) :
-    struct ⊨ R6_1_6_2_TesterElim.rewrite ϕ Γ := by
-  refine ⟨?_⟩
-  intro γ hγ
-  have hmem :
-      (γ ∈ Γ ∪ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ) ∨
-      γ ∈ R6_1_6_2_TesterElim.constantsTheory ϕ Γ := by
-    simpa [R6_1_6_2_TesterElim.rewrite, Set.mem_union] using hγ
-  rcases hmem with hleft | hγConst
-  · have hleft' :
-        γ ∈ Γ ∨ γ ∈ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ := by
-      simpa [Set.mem_union] using hleft
-    rcases hleft' with hγΓ | hγExcl
-    · exact hΓ.realize_of_mem _ hγΓ
-    · exact hExcl.realize_of_mem _ hγExcl
-  · exact hConst.realize_of_mem _ hγConst
-
-/-- Pass 2 of the easy direction: the per-sentence flattening performed by
-    `R5A_ConstructorElim.rewrite` preserves models. -/
-theorem easy_pass_R5A
-    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    (Γ' : L.Anf.Theory) (ϕ : (QF_DT.Language G) →ᴸ L)
-    (struct : L.Anf.Structure G.GroundTerm)
-    (_hcd : struct.containsDatatypes ϕ.anf)
-    (_hΓ' : struct ⊨ Γ')
-    (hSentence :
-      ∀ γ ∈ Γ', struct ⊨ R5A_ConstructorElim.rewriteSentence ϕ γ) :
-    struct ⊨ R5A_ConstructorElim.rewrite ϕ Γ' := by
-  refine ⟨?_⟩
-  intro γ' hγ'
-  have hmem : ∃ γ, γ ∈ Γ' ∧ γ' ∈ R5A_ConstructorElim.rewriteSentence ϕ γ := by
-    simpa [R5A_ConstructorElim.rewrite] using hγ'
-  rcases hmem with ⟨γ, hγΓ, hγmem⟩
-  exact (hSentence γ hγΓ).realize_of_mem _ hγmem
-
-/-- The free term model on `G.GroundTerm` is infinitely acyclic in
-    `ϕ.anf`. This is the standalone "freeness" content. -/
-theorem easy_infinitelyAcyclic
+/-- Acyclicity of canonical selector chains transports along the QF_DT
+    embedding. Concrete obligation: given an infinite chain `[s₁,…,sₙ]`
+    of canonical selectors valid at `x ∈ image(e)`, pull back to a chain
+    on `G.GroundTerm` (using the embedding's commuting square for both
+    `funMap` and `RelMap`); on `G.GroundTerm` it strictly decreases
+    `Term.depth` on each step where the matching tester fires, so it
+    cannot return to the start. -/
+private theorem easy_infinitelyAcyclic_of_groundTermsInEmbeddingImage
     (ϕ : (QF_DT.Language G) →ᴸ L)
-    (struct : L.Anf.Structure G.GroundTerm)
-  (_hcd : struct.containsDatatypes ϕ.anf)
-  (hAcyc : Freeness.infinitelyAcyclic ϕ.anf struct) :
-  Freeness.infinitelyAcyclic ϕ.anf struct := hAcyc
+    (struct : L.Anf.Structure M)
+    (_hgt : struct.groundTermsInEmbeddingImage ϕ.anf) :
+    Freeness.infinitelyAcyclic ϕ.anf struct := by
+  -- TODO: by induction on the selector chain, transport each step via
+  -- `Embedding.map_fun'` / `Embedding.map_rel'` to a `selector_chain_valid`
+  -- on `(QF_DT.Structure G)` carrier `g`, then invoke a strict-depth-decrease
+  -- lemma on canonical selectors.
+  sorry
+
+/-- The post-rewrite theory is satisfied by the input structure under the
+    `groundTermsInEmbeddingImage` hypothesis. Concrete obligations
+    decompose along `rewrite ϕ Γ = R5A.rewrite ϕ (Γ ∪ excl ∪ const)`:
+    1. The R5A flattening preserves models on a per-sentence basis (no
+       preexisting lemma; the ANF shape of inputs makes most sentences
+       fixed points of `rewriteSentence`).
+    2. `Γ` is satisfied by hypothesis.
+    3. `exclusivityTheory` and `constantsTheory` are satisfied by
+       transporting `Tester.embed`/`testerMap` and `Selector.embed`
+       through the embedding's commuting square. -/
+private theorem easy_satisfies_rewrite_of_groundTermsInEmbeddingImage
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (Γ : L.Anf.Theory)
+    (struct : L.Anf.Structure M)
+    (_hgt : struct.groundTermsInEmbeddingImage ϕ.anf)
+    (_hΓ : struct ⊨ Γ) :
+    struct ⊨ rewrite ϕ Γ := by
+  sorry
 
 theorem equisatisfiability_easy
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
     (Γ : L.Anf.Theory) (ϕ : (QF_DT.Language G) →ᴸ L)
-    (hR6 :
-      ∀ struct : L.Anf.Structure G.GroundTerm,
-        struct.containsDatatypes ϕ.anf →
-        (struct ⊨ Γ) →
-        (struct ⊨ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ) ∧
-          (struct ⊨ R6_1_6_2_TesterElim.constantsTheory ϕ Γ))
-    (hR5A :
-      ∀ Γ'' : L.Anf.Theory,
-        ∀ struct : L.Anf.Structure G.GroundTerm,
-          struct.containsDatatypes ϕ.anf →
-          (struct ⊨ Γ'') →
-          ∀ γ ∈ Γ'', struct ⊨ R5A_ConstructorElim.rewriteSentence ϕ γ)
-    (hAcyc :
-      ∀ struct : L.Anf.Structure G.GroundTerm,
-        struct.containsDatatypes ϕ.anf →
-        Freeness.infinitelyAcyclic ϕ.anf struct)
-    (h : ∃ (_ : Nonempty G.GroundTerm),
-           ∃ struct : L.Anf.Structure G.GroundTerm,
-           struct.containsDatatypes ϕ.anf ∧ struct ⊨ Γ) :
-    ∃ (_ : Nonempty G.GroundTerm),
-      ∃ struct : L.Anf.Structure G.GroundTerm,
-      Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ := by
-  rcases h with ⟨hne, struct, hcd, hΓ⟩
-  rcases hR6 struct hcd hΓ with ⟨hExcl, hConst⟩
-  have hΓR6 : struct ⊨ R6_1_6_2_TesterElim.rewrite ϕ Γ :=
-    easy_pass_R6 Γ ϕ struct hcd hΓ hExcl hConst
-  have hSentence :
-      ∀ γ ∈ R6_1_6_2_TesterElim.rewrite ϕ Γ,
-        struct ⊨ R5A_ConstructorElim.rewriteSentence ϕ γ :=
-    hR5A (R6_1_6_2_TesterElim.rewrite ϕ Γ) struct hcd hΓR6
-  refine ⟨hne, struct, easy_infinitelyAcyclic ϕ struct hcd (hAcyc struct hcd), ?_⟩
-  -- `rewrite ϕ Γ = R5A_ConstructorElim.rewrite ϕ (R6_1_6_2_TesterElim.rewrite ϕ Γ)`
-  show struct ⊨ R5A_ConstructorElim.rewrite ϕ (R6_1_6_2_TesterElim.rewrite ϕ Γ)
-  exact easy_pass_R5A _ ϕ struct hcd hΓR6 hSentence
+    (h : ∃ M : Type 0, ∃ _ : Nonempty M,
+           ∃ struct : L.Anf.Structure M,
+             struct.groundTermsInEmbeddingImage ϕ.anf ∧ struct ⊨ Γ) :
+    ∃ M : Type 0, ∃ _ : Nonempty M,
+      ∃ struct : L.Anf.Structure M,
+        Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ := by
+  classical
+  rcases h with ⟨M, hne, struct, hgt, hΓ⟩
+  refine ⟨M, hne, struct, ?_, ?_⟩
+  · -- `infinitelyAcyclic`: every selector step on an `inGroundTermImage`
+    -- element matches `e ∘ selectorMap _` on the QF_DT preimage; canonical
+    -- selectors strictly decrease term depth on a matching tester, so
+    -- nonempty valid chains cannot return to the start.
+    -- See `easy_infinitelyAcyclic_of_groundTermsInEmbeddingImage` below.
+    exact easy_infinitelyAcyclic_of_groundTermsInEmbeddingImage ϕ struct hgt
+  · -- `struct ⊨ rewrite ϕ Γ` =
+    --   `struct ⊨ R5A_ConstructorElim.rewrite ϕ (Γ ∪ excl ∪ const)`.
+    -- See `easy_satisfies_rewrite_of_groundTermsInEmbeddingImage` below.
+    exact easy_satisfies_rewrite_of_groundTermsInEmbeddingImage ϕ Γ struct hgt hΓ
 
 /-- Hard direction (`→`) of equisatisfiability: a witness model of
     `rewrite ϕ Γ` that is infinitely acyclic gives a model of `Γ` whose
@@ -762,62 +880,50 @@ theorem equisatisfiability_hard
     (hmentions : ∀ γ ∈ Γ,
       (R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ).Nonempty)
     (ϕ : (QF_DT.Language G) →ᴸ L)
-    (h : ∃ (_ : Nonempty G.GroundTerm),
-           ∃ struct : L.Anf.Structure G.GroundTerm,
-           Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ) :
-    ∃ (_ : Nonempty G.GroundTerm),
-      ∃ struct : L.Anf.Structure G.GroundTerm,
-      struct.containsDatatypes ϕ.anf ∧ struct ⊨ Γ := by
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
+    (h : ∃ M : Type 0, ∃ _ : Nonempty M,
+           ∃ struct : L.Anf.Structure M,
+             Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ) :
+    ∃ M : Type 0, ∃ _ : Nonempty M,
+      ∃ struct : L.Anf.Structure M,
+        struct.groundTermsInEmbeddingImage ϕ.anf ∧ struct ⊨ Γ := by
   classical
-  rcases h with ⟨_hM, struct, _hac, _hsat⟩
+  rcases h with ⟨Mw, _hMw, struct, _hac, _hsat⟩
   -- Build the initial state from the witness, run `solve`, then extract
   -- the resulting `L.Anf.Structure G.GroundTerm`.
   let s₀ : @ModelConstruction.State G L :=
     ModelConstruction.initialState (G := G) (L := L) Γ struct
-  have hI : ModelConstruction.Invariant s₀ :=
-    ModelConstruction.initialState_invariant (G := G) (L := L) Γ struct hex hmentions
+  have hI : ModelConstruction.Invariant ϕ s₀ :=
+    ModelConstruction.initialState_invariant (G := G) (L := L) Γ struct ϕ hex hmentions
   obtain ⟨struct', hcd, _hC, hquery⟩ :=
-    ModelConstruction.solve ϕ struct s₀ hI
+    ModelConstruction.solve ϕ struct s₀ hI hInj
   -- `s₀.query = Γ`, so `struct' ⊨ Γ`.
   have hsatΓ : struct' ⊨ Γ := by
     have : s₀.query = Γ :=
       ModelConstruction.initialState_query (G := G) (L := L) Γ struct
     exact this ▸ hquery
-  exact ⟨⟨Classical.arbitrary _⟩, struct', hcd, hsatΓ⟩
+  exact ⟨G.GroundTerm, ⟨Classical.arbitrary _⟩, struct', hcd, hsatΓ⟩
 
 theorem equisatisfiability
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Finite (rewrite ϕ Γ)] [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)]
     (Γ : L.Anf.Theory) [Finite Γ] (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hex : ∃ l : List (L.Anf.Functions 0),
       ∀ γ ∈ Γ, ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ l)
     (hmentions : ∀ γ ∈ Γ,
       (R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ).Nonempty)
     (ϕ : (QF_DT.Language G) →ᴸ L)
-    (hR6 :
-      ∀ struct : L.Anf.Structure G.GroundTerm,
-        struct.containsDatatypes ϕ.anf →
-        (struct ⊨ Γ) →
-        (struct ⊨ R6_1_6_2_TesterElim.exclusivityTheory ϕ Γ) ∧
-          (struct ⊨ R6_1_6_2_TesterElim.constantsTheory ϕ Γ))
-    (hR5A :
-      ∀ Γ'' : L.Anf.Theory,
-        ∀ struct : L.Anf.Structure G.GroundTerm,
-          struct.containsDatatypes ϕ.anf →
-          (struct ⊨ Γ'') →
-          ∀ γ ∈ Γ'', struct ⊨ R5A_ConstructorElim.rewriteSentence ϕ γ)
-    (hAcyc :
-      ∀ struct : L.Anf.Structure G.GroundTerm,
-        struct.containsDatatypes ϕ.anf →
-        Freeness.infinitelyAcyclic ϕ.anf struct) :
-    (∃ (_ : Nonempty G.GroundTerm),
-      ∃ struct : L.Anf.Structure G.GroundTerm,
-      Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ) ↔
-    (∃ (_ : Nonempty G.GroundTerm),
-      ∃ struct : L.Anf.Structure G.GroundTerm,
-      struct.containsDatatypes ϕ.anf ∧ struct ⊨ Γ) := by
+    (hInj : FirstOrder.Language.LHom.Injective ϕ) :
+    (∃ M : Type 0, ∃ _ : Nonempty M,
+      ∃ struct : L.Anf.Structure M,
+        Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ) ↔
+    (∃ M : Type 0, ∃ _ : Nonempty M,
+      ∃ struct : L.Anf.Structure M,
+        struct.groundTermsInEmbeddingImage ϕ.anf ∧ struct ⊨ Γ) := by
   refine ⟨?_, ?_⟩
-  · exact equisatisfiability_hard Γ hshape hex hmentions ϕ
-  · exact equisatisfiability_easy Γ ϕ hR6 hR5A hAcyc
+  · exact equisatisfiability_hard Γ hshape hex hmentions ϕ hInj
+  · exact equisatisfiability_easy Γ ϕ
+
+end Equisat
 
 end R5to6_EmbeddingElim
