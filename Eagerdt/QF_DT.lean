@@ -39,6 +39,12 @@ def Selector.embed {G : FirstOrder.Language} (s : Selector G) : (Language G).Fun
 def Tester.embed {G : FirstOrder.Language} (t : Tester G) : (Language G).Relations 1 :=
   Sum.inr t
 
+-- Canonical language homomorphism embedding G into Language G.
+def lhom (G : FirstOrder.Language) : G →ᴸ Language G := {
+  onFunction _ f := Sum.inl f
+  onRelation _ R := Sum.inl R
+}
+
 -- Eliminate a function symbol of (Language G): it is either a constructor from G or a selector
 def casesFunctions {G : FirstOrder.Language} {n : ℕ} {C : Sort*}
     (f : (Language G).Functions n)
