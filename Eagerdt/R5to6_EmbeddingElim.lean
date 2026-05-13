@@ -420,15 +420,29 @@ def IsValidCommitment
     for the bad-set argument. All other lemmas about `commitForHead` /
     `reduce` reduce to `Classical.choose_spec` of this existence claim. -/
 theorem commit_exists
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L) (struct_w : L.Anf.Structure Mw)
+    (Γ : L.Anf.Theory)
+    (_hshape : Anf.isAnfShapedTheory (L := L) Γ)
+    (_hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (_hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (_hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
     (_hp : s.pending = c :: cs) (_hI : Invariant ϕ s) :
     ∃ commits query',
       IsValidCommitment ϕ struct_w s c cs commits query' := sorry
 
 noncomputable def commitForHead
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
+    (Γ : L.Anf.Theory)
+    (hshape : Anf.isAnfShapedTheory (L := L) Γ)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (c : L.Anf.Functions 0) :
     @PartialAssignment G L × L.Anf.Theory :=
   open Classical in
@@ -437,7 +451,7 @@ noncomputable def commitForHead
       let cs := h.choose
       let hp : s.pending = c :: cs := h.choose_spec.1
       let hI : Invariant ϕ s := h.choose_spec.2
-      let ex := commit_exists ϕ struct_w s c cs hp hI
+      let ex := commit_exists ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs hp hI
       (ex.choose, ex.choose_spec.choose)
     else ([], s.query)
 
@@ -446,12 +460,20 @@ noncomputable def commitForHead
     If `s.pending` is empty, leave `s` unchanged (this case is excluded by the
     solver, which only calls `reduce` on nonempty `pending`). -/
 noncomputable def reduce
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
-    (struct_w : L.Anf.Structure Mw) (s : @State G L) : @State G L :=
+    (struct_w : L.Anf.Structure Mw)
+    (Γ : L.Anf.Theory)
+    (hshape : Anf.isAnfShapedTheory (L := L) Γ)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
+    (s : @State G L) : @State G L :=
   match s.pending with
   | [] => s
   | c :: cs =>
-      let nc := commitForHead ϕ struct_w s c
+      let nc := commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c
       { C := s.C ++ nc.1, query := nc.2, pending := cs }
 
 /-- The single specification lemma for `commitForHead`. Both `reduce_sound`
@@ -459,15 +481,22 @@ noncomputable def reduce
     local-fragment construction and the bad-set arbitrary-choice argument
     described in the plan) lives entirely in `commit_exists`. -/
 theorem commitForHead_spec
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
+    (Γ : L.Anf.Theory)
+    (hshape : Anf.isAnfShapedTheory (L := L) Γ)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L)
     (c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
     (hp : s.pending = c :: cs)
     (hI : Invariant ϕ s) :
     let post : @State G L :=
-      { C := s.C ++ (commitForHead ϕ struct_w s c).1,
-        query := (commitForHead ϕ struct_w s c).2,
+      { C := s.C ++ (commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c).1,
+        query := (commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c).2,
         pending := cs }
     (post.Realizable ϕ → s.Realizable ϕ) ∧
     (∀ γ ∈ post.query,
@@ -492,7 +521,7 @@ theorem commitForHead_spec
   set cs' := hex.choose with hcs_def
   set hp' : s.pending = c :: cs' := hex.choose_spec.1
   set hI' : Invariant ϕ s := hex.choose_spec.2
-  have ex := commit_exists ϕ struct_w s c cs' hp' hI'
+  have ex := commit_exists ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs' hp' hI'
   have hspec := ex.choose_spec.choose_spec
   -- `hspec` is `IsValidCommitment ϕ struct_w s c cs' commits query'`, but
   -- we need it on `cs`. Substitute via `hcs : cs' = cs`.
@@ -503,10 +532,17 @@ theorem commitForHead_spec
     the post-step state implies one for the pre-step state. This is the
     backward transport invoked at every recursive return. -/
 theorem reduce_sound
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
+    (Γ : L.Anf.Theory)
+    (hshape : Anf.isAnfShapedTheory (L := L) Γ)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (hI : Invariant ϕ s) :
-    (reduce (G := G) (L := L) ϕ struct_w s).Realizable ϕ →
+    (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s).Realizable ϕ →
       s.Realizable ϕ := by
   unfold reduce
   match hp : s.pending with
@@ -516,16 +552,24 @@ theorem reduce_sound
       exact h
   | c :: cs =>
       intro h
-      exact ((commitForHead_spec ϕ struct_w s c cs hp hI).1) h
+      exact ((commitForHead_spec ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs hp hI).1) h
 
 /-- Strict decrease of `pending` under `reduce`, used as the termination
     measure for the recursive solver. With the head-popping definition of
     `reduce`, this is just `List.length_cons` on the nonempty case. -/
 theorem reduce_decreases
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
+    (Γ : L.Anf.Theory)
+    (hshape : Anf.isAnfShapedTheory (L := L) Γ)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (h : s.pending ≠ []) :
-    (reduce (G := G) (L := L) ϕ struct_w s).pending.length < s.pending.length := by
+    (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s).pending.length
+      < s.pending.length := by
   unfold reduce
   match hp : s.pending with
   | [] => exact (h hp).elim
@@ -533,10 +577,17 @@ theorem reduce_decreases
       simp
 
 theorem reduce_preserves_invariant
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
+    (Γ : L.Anf.Theory)
+    (hshape : Anf.isAnfShapedTheory (L := L) Γ)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (hI : Invariant ϕ s) :
-    Invariant ϕ (reduce (G := G) (L := L) ϕ struct_w s) := by
+    Invariant ϕ (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) := by
   unfold reduce
   match hp : s.pending with
   | [] =>
@@ -548,7 +599,7 @@ theorem reduce_preserves_invariant
       · simpa using hI.2.1
       · simpa using hI.2.2
   | c :: cs =>
-      have hspec := commitForHead_spec ϕ struct_w s c cs hp hI
+      have hspec := commitForHead_spec ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs hp hI
       refine ⟨?_, ?_, ?_⟩
       · intro γ hγ
         rcases hspec.2.1 γ hγ with ⟨c', hc'1, hc'2⟩
@@ -682,20 +733,27 @@ noncomputable def solve
     [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
+    (Γ : L.Anf.Theory)
+    (hshape : Anf.isAnfShapedTheory (L := L) Γ)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L)
-    (hI : Invariant ϕ s)
-    (hInj : FirstOrder.Language.LHom.Injective ϕ) :
+    (hI : Invariant ϕ s) :
     s.Realizable ϕ := by
   by_cases hp : s.pending = []
   · have hempty : s.query = ∅ := invariant_pending_empty ϕ s hI hp
     exact baseCase ϕ struct_w s hempty hI hInj
-  · have hI' : Invariant ϕ (reduce (G := G) (L := L) ϕ struct_w s) :=
-      reduce_preserves_invariant ϕ struct_w s hI
+  · have hI' : Invariant ϕ
+        (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) :=
+      reduce_preserves_invariant ϕ struct_w Γ hshape hw_sat hw_acyc hInj s hI
     have hdec :
-        (reduce (G := G) (L := L) ϕ struct_w s).pending.length < s.pending.length :=
-      reduce_decreases ϕ struct_w s hp
-    have ih := solve ϕ struct_w (reduce (G := G) (L := L) ϕ struct_w s) hI' hInj
-    exact reduce_sound ϕ struct_w s hI ih
+        (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s).pending.length
+          < s.pending.length :=
+      reduce_decreases ϕ struct_w Γ hshape hw_sat hw_acyc hInj s hp
+    have ih := solve ϕ struct_w Γ hshape hw_sat hw_acyc hInj
+      (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) hI'
+    exact reduce_sound ϕ struct_w Γ hshape hw_sat hw_acyc hInj s hI ih
 termination_by s.pending.length
 
 /-- A choice of pending equivalence-class representatives, one per `c` mentioned
@@ -1622,7 +1680,7 @@ theorem equisatisfiability_hard
       ∃ struct : L.Anf.Structure M,
         struct.groundTermsInEmbeddingImage ϕ.anf ∧ struct ⊨ Γ := by
   classical
-  rcases h with ⟨Mw, _hMw, struct, _hac, _hsat⟩
+  rcases h with ⟨Mw, _hMw, struct, hac, hsat⟩
   -- Build the initial state from the witness, run `solve`, then extract
   -- the resulting `L.Anf.Structure G.GroundTerm`.
   let s₀ : @ModelConstruction.State G L :=
@@ -1630,7 +1688,7 @@ theorem equisatisfiability_hard
   have hI : ModelConstruction.Invariant ϕ s₀ :=
     ModelConstruction.initialState_invariant (G := G) (L := L) Γ struct ϕ hex hmentions
   obtain ⟨struct', hcd, _hC, hquery⟩ :=
-    ModelConstruction.solve ϕ struct s₀ hI hInj
+    ModelConstruction.solve ϕ struct Γ _hshape hsat hac hInj s₀ hI
   -- `s₀.query = Γ`, so `struct' ⊨ Γ`.
   have hsatΓ : struct' ⊨ Γ := by
     have : s₀.query = Γ :=
