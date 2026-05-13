@@ -41,10 +41,8 @@ Concretely, the hard-direction pipeline should carry something morally equivalen
 (hshape  : Anf.isAnfShapedTheory (L := L) Γ)
 ```
 
-through the model-construction lemmas, either directly as arguments or via a small witness-context structure.
-
-TODO: Decide whether to pass these three facts directly or package them as a `WitnessCtx` structure.
-- Answer: pass the facts around directly. There shouldn't be many of them
+through the model-construction lemmas as direct arguments. Do not introduce a separate
+`WitnessCtx` structure unless the implementation gets genuinely unwieldy.
 
 TODO: If `hshape` is not threaded directly to `commit_exists`, add an invariant saying every sentence in `s.query` remains ANF-shaped and prove `reduce` preserves it.
 - Answer, yes, this is likely to be necessary. See "Query-structure invariant" below for more detail since it describes a better way to do this
@@ -93,17 +91,16 @@ Concretely, replace literal membership by a class-representative condition such 
 ```
 
 or define a dedicated predicate `ClassPending struct_w s.pending c` and use that everywhere.
-
-TODO: Decide on the exact interface for "the class of `c` is still pending".
-- Better: maintain the invariant that either all elements of a witness equivalence class
-  are committed, or none of them are. Then "the class of `c` is still pending" can be
-  identified with "no element of the witness class of `c` appears in the PartialAssignment",
-  equivalently with "some representative of that class is still in `pending`".
+The cleanest interface is to maintain the invariant that either all elements of a witness
+equivalence class are committed, or none of them are. Then "the class of `c` is still
+pending" can be identified with "no element of the witness class of `c` appears in the
+PartialAssignment", equivalently with "some representative of that class is still in
+`pending`".
 
 Prove `sameClass_w` is an equivalence relation.
 
-TODO: Define which class representatives are allowed in `pending`.
-- Answer: An arbitrary representative is fine and will not affect what structure we eventually construct.
+Allow arbitrary class representatives in `pending`; the choice of representative should not
+affect the eventual constructed structure.
 
 TODO: Update `Invariant`, `initialPending_covers_mentioned`, and the corresponding uses of those lemmas so they talk about pending classes rather than literal constants.
 - Answer: Yes, or equivalently make statements that talk about being equivalent in the witness structure to an element of pending, not equal as a constant symbol to an element of pending.
@@ -133,14 +130,9 @@ This is the key semantic invariant behind the bad-set argument. It says we have 
 accidentally unified two witness-distinct classes, and we have never separated two
 witness-equal ones once both sides are committed.
 
-TODO: Decide whether to state this invariant directly on pairs in `C`, or via a helper
-predicate saying that `C` induces exactly the witness equivalence relation on committed
-constants.
-- start by stating directly on pairs in C to avoid overengineering.
-
-TODO: Make explicit that this same invariant already forces all entries from one witness
-class to carry the same ground term, so no extra ambiguity remains there.
-- nothing actionable here, but this is good to keep in mind.
+State this invariant directly on pairs in `C` in the first formalization pass, rather than
+introducing a helper predicate saying that `C` induces the witness equivalence relation on
+committed constants.
 
 TODO: Thread this invariant through `IsValidCommitment`, `reduce_preserves_invariant`,
 and any local lemmas used in the bad-set case.
@@ -151,8 +143,8 @@ and any local lemmas used in the bad-set case.
 - Every sentence in `s.query` is ANF-shaped.
 - Preferably, every sentence in `s.query` comes from the original `Γ` by explicit residualization rather than by arbitrary synthesis.
 
-TODO: Decide whether to encode this as `s.query ⊆ Γ` plus `hshape`, or as a direct shape predicate on `s.query`.
-- The former seems more direct.
+Encode this as `s.query ⊆ Γ` together with `hshape`; that is the most direct way to retain
+ANF shape information while keeping the residualization story explicit.
 
 ### Pending-list invariant
 
@@ -175,11 +167,9 @@ to prove these notions remain equivalent throughout the construction:
 
 It should not mean merely "available from parents".
 
-TODO: Decide whether exactness is needed in the first formalization pass, or whether one-sided coverage is enough.
-- Exactness is needed, but it is already stated in `Invariant`.
-
-TODO: If exactness is postponed, record exactly which later proof obligations will still go through with only one-sided coverage.
-- Don't postpone exactness, it is already stated but may need the modification described above so that it treats elements of an equivalence class uniformly.
+Keep exactness in the first formalization pass. One-sided coverage is not enough here; the
+invariant should already say that `pending` represents exactly the non-fixed witness classes,
+with the class-based reformulation above so that equivalent constants are treated uniformly.
 
 ## Dependency relation and readiness of the head
 
@@ -212,8 +202,9 @@ definition of dependency.
 TODO: Define the active witness tester attached to a class representative.
 - yep, this is the tester that is true in the witness structure. The fact that the witness structure satisfies the rewritten theory guarantees that there is exactly one such tester (I think there is even an inversion rule for this)
 
-TODO: Define the associated witness constructor skeleton for a class.
-- not sure if there is anything to do here, or if it is, then it is a trivial mapping between testers and constructors
+Define the associated witness constructor skeleton for a class as the constructor determined
+by the unique active witness tester. This should be a lightweight object, essentially just
+the constructor symbol together with the arity/position data needed for the parent map.
 
 TODO: Define the tuple (or finite partial map of positions) of parent classes forced by the
 current rewritten query and witness-valid selector / constructor facts.
@@ -292,8 +283,9 @@ Each `commit_exists` proof step should split by the role of the head class in th
 TODO: Write the exact constructor-forced predicate on a residual sentence / local fragment.
 - Yes, do this
 
-TODO: Prove uniqueness of the forced head value from ANF shape plus head readiness.
-- Probably not necessary. Stop and request clarification if you think it necessary.
+Do not introduce a separate uniqueness lemma for the forced head value unless a local proof
+step genuinely needs it. The important obligation is that the constructed head value
+satisfies the discharged fragment and preserves the invariants.
 
 It will also be necessary to prove the fully determined term satisfies the discharged fragment. This case is overall very similar to case 2 once the uniquely determined interpretation has been constructed.
 
@@ -306,11 +298,13 @@ It will also be necessary to prove the fully determined term satisfies the disch
 TODO: State precisely which selector sentences count as valid for the current head class.
 - This is similar to Freeness.lean (selector_chain_valid), but in the case of the witness structure which selectors are valid is determined by which tester is true (recall that a single tester is interpreted as true on the current head class)
 
-TODO: Prove the active constructor extracted from the witness model is unique.
-- - Probably not necessary (see above). Stop and request clarification if you think it necessary.
+Do not prove a separate uniqueness lemma for the active constructor unless a local proof step
+actually requires it; in the intended development the active tester already determines the
+constructor used in the construction.
 
-TODO: Prove the collected selector equalities determine the corresponding argument classes.
-- similarly, may not be necessary. Stop and request clarification if you think it necessary. The important thing is to construct the thing and show that what was constructed satisfies the invariants, not necessarily to show that the thing you constructed is unique.
+Do not isolate a separate uniqueness lemma for selector-determined argument classes unless it
+becomes necessary for a local proof. The main goal is to construct a value that satisfies the
+discharged fragment and preserves the invariants.
 
 TODO: Prove the fully determined term satisfies the discharged fragment.
 - yes, and of course show that this satisfies the other invariants
@@ -328,11 +322,10 @@ This is the only genuinely new algorithmic content.
 TODO: Define the finite family of free parameters for the head class.
 - All you really need to do is show that there is some free parameter and use this to show that there is an infinite set of terms to choose from that will satisfy the constraints on how the current term can be interpreted.
 
-TODO: Decide whether the bad set is more convenient to formulate as forbidden ground terms or forbidden parameter tuples.
-- Probably easier to define as forbidden ground terms because then it is literally just the ground terms that are used as interpretations of other equivalence classes in the PartialAssignment. Then your burden of proof in order to apply Classical.choice to get a satisfying interpretation of the current equivalence class is just to show that there are infinitely many satisfying interpretations, and that this implies that the satisfying interpretations cannot be a subset of the bad set.
-
-TODO: Prove the two formulations are equivalent if both are introduced.
-- shouldn't be necessary, ask before doing this.
+Formulate the bad set as forbidden ground terms, namely the committed interpretations of the
+already-fixed witness-distinct classes. This makes the final existence step cleaner: show
+there are infinitely many satisfying interpretations for the current class, then conclude
+that not all of them can lie in the finite bad set.
 
 ## The bad-set argument
 
