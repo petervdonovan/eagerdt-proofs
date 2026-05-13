@@ -364,29 +364,61 @@ def Realizable (ϕ : (QF_DT.Language G) →ᴸ L) (s : @State G L) : Prop :=
 
 end State
 
-/-- Invariant: (a) every sentence still in `s.query` mentions at least one
-    constant whose witness class is still in `s.pending` (when `pending = []`
-    this forces `s.query = ∅`); (b) the partial assignment `s.C` is
-    functional (no constant gets two distinct ground-term commitments);
-    (c) committed constants are *not* in the image of `ϕ.anf` (image
-    symbols have a fixed interpretation coming from the QF_DT term model). -/
-def Invariant (ϕ : (QF_DT.Language G) →ᴸ L) (s : @State G L) : Prop :=
+/-- Witness equivalence relation on ANF constants: two constants are in the
+    same witness equivalence class iff they receive the same interpretation
+    in `struct_w`.  This is the semantic notion of "equivalence class" used
+    throughout the model-construction invariants. -/
+def sameClass_w (struct_w : L.Anf.Structure Mw)
+    (c d : L.Anf.Functions 0) : Prop :=
+  struct_w.funMap c default = struct_w.funMap d default
+
+theorem sameClass_w_refl (struct_w : L.Anf.Structure Mw)
+    (c : L.Anf.Functions 0) : sameClass_w struct_w c c := rfl
+
+theorem sameClass_w_symm (struct_w : L.Anf.Structure Mw)
+    {c d : L.Anf.Functions 0} (h : sameClass_w struct_w c d) :
+    sameClass_w struct_w d c := h.symm
+
+theorem sameClass_w_trans (struct_w : L.Anf.Structure Mw)
+    {c d e : L.Anf.Functions 0}
+    (h₁ : sameClass_w struct_w c d) (h₂ : sameClass_w struct_w d e) :
+    sameClass_w struct_w c e := h₁.trans h₂
+
+theorem sameClass_w_equivalence (struct_w : L.Anf.Structure Mw) :
+    Equivalence (sameClass_w (Mw := Mw) struct_w) :=
+  ⟨sameClass_w_refl struct_w, sameClass_w_symm struct_w, sameClass_w_trans struct_w⟩
+
+/-- Invariant: (1) every residual sentence in `s.query` mentions some
+    constant whose witness equivalence class still has a representative in
+    `s.pending` (with `pending = []` this forces `s.query = ∅`); (2) the
+    partial assignment `s.C` is functional; (3) committed constants are
+    *not* in the image of `ϕ.anf`; (4) classwise commitment: if any
+    constant in a witness class is committed, then every constant in that
+    class is also committed; (5) committed-unification exactness: two
+    committed constants receive equal ground terms iff they are in the same
+    witness class. -/
+def Invariant (ϕ : (QF_DT.Language G) →ᴸ L) (struct_w : L.Anf.Structure Mw)
+    (s : @State G L) : Prop :=
   (∀ γ ∈ s.query,
-      ∃ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ s.pending) ∧
+      ∃ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ,
+        ∃ r ∈ s.pending, sameClass_w struct_w c r) ∧
   (∀ p ∈ s.C, ∀ q ∈ s.C, p.1 = q.1 → p.2 = q.2) ∧
   (∀ p ∈ s.C, ¬ ∃ g : (QF_DT.Language G).Functions 0,
-      ϕ.anf.onFunction g = p.1)
+      ϕ.anf.onFunction g = p.1) ∧
+  (∀ p ∈ s.C, ∀ d : L.Anf.Functions 0,
+      sameClass_w struct_w p.1 d → ∃ q ∈ s.C, q.1 = d) ∧
+  (∀ p ∈ s.C, ∀ q ∈ s.C, p.2 = q.2 ↔ sameClass_w struct_w p.1 q.1)
 
 theorem invariant_pending_empty
-    (ϕ : (QF_DT.Language G) →ᴸ L)
-    (s : @State G L) (hI : Invariant ϕ s) (hpending : s.pending = []) :
+    (ϕ : (QF_DT.Language G) →ᴸ L) (struct_w : L.Anf.Structure Mw)
+    (s : @State G L) (hI : Invariant ϕ struct_w s) (hpending : s.pending = []) :
     s.query = ∅ := by
   ext γ
   simp only [Set.mem_empty_iff_false, iff_false]
   intro hγ
-  rcases hI.1 γ hγ with ⟨c, _, hcp⟩
-  rw [hpending] at hcp
-  simp at hcp
+  obtain ⟨c, _, r, hrp, _⟩ := hI.1 γ hγ
+  rw [hpending] at hrp
+  simp at hrp
 
 /-- Predicate capturing what it means for a pair `(commits, query')` to be a
     valid commitment for processing the head class `c` of `s.pending`:
@@ -398,19 +430,26 @@ theorem invariant_pending_empty
     everything else (`commitForHead`, `commitForHead_spec`, `reduce`, etc.)
     is mechanical glue around `Classical.choose_spec`. -/
 def IsValidCommitment
-    (ϕ : (QF_DT.Language G) →ᴸ L) (_struct_w : L.Anf.Structure Mw)
+    (ϕ : (QF_DT.Language G) →ᴸ L) (struct_w : L.Anf.Structure Mw)
     (s : @State G L) (_c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
     (commits : @PartialAssignment G L) (query' : L.Anf.Theory) : Prop :=
   let post : @State G L :=
     { C := s.C ++ commits, query := query', pending := cs }
   (post.Realizable ϕ → s.Realizable ϕ) ∧
+  -- Class-pending coverage on the tail.
   (∀ γ ∈ query',
-    ∃ c' ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c' ∈ cs) ∧
+    ∃ c' ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ,
+      ∃ r ∈ cs, sameClass_w struct_w c' r) ∧
   -- Functionality preserved.
   (∀ p ∈ post.C, ∀ q ∈ post.C, p.1 = q.1 → p.2 = q.2) ∧
   -- No-image preserved.
   (∀ p ∈ post.C, ¬ ∃ g : (QF_DT.Language G).Functions 0,
-      ϕ.anf.onFunction g = p.1)
+      ϕ.anf.onFunction g = p.1) ∧
+  -- Classwise commitment preserved.
+  (∀ p ∈ post.C, ∀ d : L.Anf.Functions 0,
+      sameClass_w struct_w p.1 d → ∃ q ∈ post.C, q.1 = d) ∧
+  -- Committed-unification exactness preserved.
+  (∀ p ∈ post.C, ∀ q ∈ post.C, p.2 = q.2 ↔ sameClass_w struct_w p.1 q.1)
 
 /-- The single algorithmic content of the model construction: under the
     `Invariant` hypothesis, a valid commitment exists for the head of the
@@ -429,7 +468,7 @@ theorem commit_exists
     (_hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
     (_hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
-    (_hp : s.pending = c :: cs) (_hI : Invariant ϕ s) :
+    (_hp : s.pending = c :: cs) (_hI : Invariant ϕ struct_w s) :
     ∃ commits query',
       IsValidCommitment ϕ struct_w s c cs commits query' := sorry
 
@@ -446,11 +485,11 @@ noncomputable def commitForHead
     (s : @State G L) (c : L.Anf.Functions 0) :
     @PartialAssignment G L × L.Anf.Theory :=
   open Classical in
-  if h : ∃ cs, s.pending = c :: cs ∧ Invariant ϕ s
+  if h : ∃ cs, s.pending = c :: cs ∧ Invariant ϕ struct_w s
     then
       let cs := h.choose
       let hp : s.pending = c :: cs := h.choose_spec.1
-      let hI : Invariant ϕ s := h.choose_spec.2
+      let hI : Invariant ϕ struct_w s := h.choose_spec.2
       let ex := commit_exists ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs hp hI
       (ex.choose, ex.choose_spec.choose)
     else ([], s.query)
@@ -493,7 +532,7 @@ theorem commitForHead_spec
     (s : @State G L)
     (c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
     (hp : s.pending = c :: cs)
-    (hI : Invariant ϕ s) :
+    (hI : Invariant ϕ struct_w s) :
     let post : @State G L :=
       { C := s.C ++ (commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c).1,
         query := (commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c).2,
@@ -501,12 +540,15 @@ theorem commitForHead_spec
     (post.Realizable ϕ → s.Realizable ϕ) ∧
     (∀ γ ∈ post.query,
         ∃ c' ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ,
-          c' ∈ cs) ∧
+          ∃ r ∈ cs, sameClass_w struct_w c' r) ∧
     (∀ p ∈ post.C, ∀ q ∈ post.C, p.1 = q.1 → p.2 = q.2) ∧
     (∀ p ∈ post.C, ¬ ∃ g : (QF_DT.Language G).Functions 0,
-        ϕ.anf.onFunction g = p.1) := by
+        ϕ.anf.onFunction g = p.1) ∧
+    (∀ p ∈ post.C, ∀ d : L.Anf.Functions 0,
+        sameClass_w struct_w p.1 d → ∃ q ∈ post.C, q.1 = d) ∧
+    (∀ p ∈ post.C, ∀ q ∈ post.C, p.2 = q.2 ↔ sameClass_w struct_w p.1 q.1) := by
   -- Unfold `commitForHead` along the `if` branch where the existence holds.
-  have hex : ∃ cs', s.pending = c :: cs' ∧ Invariant ϕ s := ⟨cs, hp, hI⟩
+  have hex : ∃ cs', s.pending = c :: cs' ∧ Invariant ϕ struct_w s := ⟨cs, hp, hI⟩
   -- Witness identification: `hex.choose` may differ from `cs`, but
   -- `s.pending = c :: hex.choose` together with `s.pending = c :: cs`
   -- forces `hex.choose = cs`.
@@ -520,7 +562,7 @@ theorem commitForHead_spec
   -- Replace `hex.choose` by `cs` everywhere.
   set cs' := hex.choose with hcs_def
   set hp' : s.pending = c :: cs' := hex.choose_spec.1
-  set hI' : Invariant ϕ s := hex.choose_spec.2
+  set hI' : Invariant ϕ struct_w s := hex.choose_spec.2
   have ex := commit_exists ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs' hp' hI'
   have hspec := ex.choose_spec.choose_spec
   -- `hspec` is `IsValidCommitment ϕ struct_w s c cs' commits query'`, but
@@ -541,7 +583,7 @@ theorem reduce_sound
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
-    (s : @State G L) (hI : Invariant ϕ s) :
+    (s : @State G L) (hI : Invariant ϕ struct_w s) :
     (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s).Realizable ϕ →
       s.Realizable ϕ := by
   unfold reduce
@@ -586,26 +628,30 @@ theorem reduce_preserves_invariant
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
-    (s : @State G L) (hI : Invariant ϕ s) :
-    Invariant ϕ (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) := by
+    (s : @State G L) (hI : Invariant ϕ struct_w s) :
+    Invariant ϕ struct_w (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) := by
   unfold reduce
   match hp : s.pending with
   | [] =>
       -- post-state equals s, so the invariant transports trivially.
-      refine ⟨?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_⟩
       · intro γ hγ
-        have := hI.1 γ (by simpa [hp] using hγ)
-        simp [hp] at this
+        obtain ⟨c, hc, r, hr, hsame⟩ := hI.1 γ (by simpa [hp] using hγ)
+        rw [hp] at hr
+        simp at hr
       · simpa using hI.2.1
-      · simpa using hI.2.2
+      · simpa using hI.2.2.1
+      · simpa using hI.2.2.2.1
+      · simpa using hI.2.2.2.2
   | c :: cs =>
       have hspec := commitForHead_spec ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs hp hI
-      refine ⟨?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_⟩
       · intro γ hγ
-        rcases hspec.2.1 γ hγ with ⟨c', hc'1, hc'2⟩
-        exact ⟨c', hc'1, hc'2⟩
+        exact hspec.2.1 γ hγ
       · exact hspec.2.2.1
-      · exact hspec.2.2.2
+      · exact hspec.2.2.2.1
+      · exact hspec.2.2.2.2.1
+      · exact hspec.2.2.2.2.2
 
 /-- Base case of `solve`: when the residual query is empty, build the final
     structure on `G.GroundTerm` interpreting the committed constants and
@@ -623,16 +669,16 @@ noncomputable def baseCase
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
     [Infinite (G.GroundTerm)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
-    (_struct_w : L.Anf.Structure Mw)
+    (struct_w : L.Anf.Structure Mw)
     (s : @State G L) (_hempty : s.query = ∅)
-    (hI : Invariant ϕ s)
+    (hI : Invariant ϕ struct_w s)
     (hInj : FirstOrder.Language.LHom.Injective ϕ) :
     s.Realizable ϕ := by
   classical
   -- Project the relevant clauses out of the invariant.
   have hCfun : ∀ p ∈ s.C, ∀ q ∈ s.C, p.1 = q.1 → p.2 = q.2 := hI.2.1
   have hCnoImg : ∀ p ∈ s.C, ¬ ∃ g : (QF_DT.Language G).Functions 0,
-      ϕ.anf.onFunction g = p.1 := hI.2.2
+      ϕ.anf.onFunction g = p.1 := hI.2.2.1
   -- `ϕ.anf` is injective whenever `ϕ` is, because `LHom.anf` post-composes
   -- with `Sum.inl` (an injection).
   have hInjAnf : FirstOrder.Language.LHom.Injective ϕ.anf := by
@@ -739,12 +785,12 @@ noncomputable def solve
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L)
-    (hI : Invariant ϕ s) :
+    (hI : Invariant ϕ struct_w s) :
     s.Realizable ϕ := by
   by_cases hp : s.pending = []
-  · have hempty : s.query = ∅ := invariant_pending_empty ϕ s hI hp
+  · have hempty : s.query = ∅ := invariant_pending_empty ϕ struct_w s hI hp
     exact baseCase ϕ struct_w s hempty hI hInj
-  · have hI' : Invariant ϕ
+  · have hI' : Invariant ϕ struct_w
         (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) :=
       reduce_preserves_invariant ϕ struct_w Γ hshape hw_sat hw_acyc hInj s hI
     have hdec :
@@ -818,15 +864,22 @@ theorem initialState_invariant
       ∀ γ ∈ Γ, ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ l)
     (hmentions : ∀ γ ∈ Γ,
       (R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ).Nonempty) :
-    Invariant ϕ (initialState (G := G) (L := L) Γ struct_w) := by
-  refine ⟨?_, ?_, ?_⟩
+    Invariant ϕ struct_w (initialState (G := G) (L := L) Γ struct_w) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro γ hγ
     rcases hmentions γ hγ with ⟨c, hc⟩
-    exact ⟨c, hc, initialPending_covers_mentioned Γ struct_w hex hγ hc⟩
+    refine ⟨c, hc, c, ?_, sameClass_w_refl struct_w c⟩
+    exact initialPending_covers_mentioned Γ struct_w hex hγ hc
   · -- C is empty in the initial state, so functionality is vacuous.
     intro p hp
     cases hp
   · intro p hp
+    cases hp
+  · -- Classwise commitment: vacuous for empty C.
+    intro p hp
+    cases hp
+  · -- Committed-unification exactness: vacuous for empty C.
+    intro p hp
     cases hp
 
 end ModelConstruction
@@ -1685,7 +1738,7 @@ theorem equisatisfiability_hard
   -- the resulting `L.Anf.Structure G.GroundTerm`.
   let s₀ : @ModelConstruction.State G L :=
     ModelConstruction.initialState (G := G) (L := L) Γ struct
-  have hI : ModelConstruction.Invariant ϕ s₀ :=
+  have hI : ModelConstruction.Invariant ϕ struct s₀ :=
     ModelConstruction.initialState_invariant (G := G) (L := L) Γ struct ϕ hex hmentions
   obtain ⟨struct', hcd, _hC, hquery⟩ :=
     ModelConstruction.solve ϕ struct Γ _hshape hsat hac hInj s₀ hI
