@@ -813,7 +813,7 @@ private lemma realize_closeTerm0
       (default : Empty ⊕ Fin 0 → M) =
         ((default : Empty → M) ∘ (Sum.elim id Fin.elim0)) :=
     default_sum_eq_comp_default_empty (M := M)
-  simpa [closeTerm0, hv] using hrel.symm
+  simp [closeTerm0, hv]
 
 private lemma realize_func_const0
     (struct : L.Anf.Structure M)
