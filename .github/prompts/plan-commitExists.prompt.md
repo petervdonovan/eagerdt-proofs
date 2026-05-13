@@ -44,7 +44,7 @@ Concretely, the hard-direction pipeline should carry something morally equivalen
 through the model-construction lemmas, either directly as arguments or via a small witness-context structure.
 
 TODO: Decide whether to pass these three facts directly or package them as a `WitnessCtx` structure.
-- Answer: either is fine.
+- Answer: pass the facts around directly. There shouldn't be many of them
 
 TODO: If `hshape` is not threaded directly to `commit_exists`, add an invariant saying every sentence in `s.query` remains ANF-shaped and prove `reduce` preserves it.
 - Answer, yes, this is likely to be necessary. See "Query-structure invariant" below for more detail since it describes a better way to do this
@@ -95,7 +95,10 @@ Concretely, replace literal membership by a class-representative condition such 
 or define a dedicated predicate `ClassPending struct_w s.pending c` and use that everywhere.
 
 TODO: Decide on the exact interface for "the class of `c` is still pending".
-- I think this should be "c is not in the PartialAssignment"
+- Better: maintain the invariant that either all elements of a witness equivalence class
+  are committed, or none of them are. Then "the class of `c` is still pending" can be
+  identified with "no element of the witness class of `c` appears in the PartialAssignment",
+  equivalently with "some representative of that class is still in `pending`".
 
 Prove `sameClass_w` is an equivalence relation.
 
@@ -116,6 +119,9 @@ The model-construction invariant should separate the following concerns.
 - No committed constant is in the image of `ϕ.anf`.
 - The partial assignment preserves witness unification exactly on committed constants:
   two committed constants are assigned equal ground terms if and only if they are equal in the witness structure.
+- Commitment is classwise: either all constants in a witness equivalence class have been
+  committed, or none of them have. One step of the reduction processes the entire current
+  class and fixes all of its elements at once.
 
 More explicitly, if `(c, t)` and `(d, u)` are both represented in `C`, then
 
@@ -130,9 +136,15 @@ witness-equal ones once both sides are committed.
 TODO: Decide whether to state this invariant directly on pairs in `C`, or via a helper
 predicate saying that `C` induces exactly the witness equivalence relation on committed
 constants.
+- start by stating directly on pairs in C to avoid overengineering.
+
+TODO: Make explicit that this same invariant already forces all entries from one witness
+class to carry the same ground term, so no extra ambiguity remains there.
+- nothing actionable here, but this is good to keep in mind.
 
 TODO: Thread this invariant through `IsValidCommitment`, `reduce_preserves_invariant`,
 and any local lemmas used in the bad-set case.
+- yes, do this
 
 ### Query-structure invariant
 
@@ -148,13 +160,20 @@ TODO: Decide whether to encode this as `s.query ⊆ Γ` plus `hshape`, or as a d
 - No duplication: there is at most one representative per witness class.
 - Head readiness: if `pending = r :: rs`, the class represented by `r` does not depend on any class still represented in `rs`.
 - Tail preservation: the tail remains dependency-ordered.
-- Topological selector-chain invariant: if `pending = r :: rs`, no class represented in `rs`
-  is reachable from `r` in the rewritten query by a selector chain that is valid in the
-  witness structure. This is the key invariant guaranteed by the topological sort.
+- Direct readiness invariant: if `pending = r :: rs`, then the head class `r` does not
+  directly depend on any witness class that is not already fixed by `C`.
 
-Equivalently, the topological ordering must rule out the possibility that the head class
-still needs to be read back from a later still-pending class by following selector
-constraints that are active in the witness.
+Equivalently, every query-forced parent class needed to discharge the head has already been
+committed into `C`. This is the key local invariant guaranteed by the topological sort and
+is the form that should be maintained during the recursive construction.
+
+Here "fixed" should mean one of the following equivalent notions, and part of the plan is
+to prove these notions remain equivalent throughout the construction:
+
+- the witness class has already been committed into `C`,
+- no representative of that class remains in `pending`.
+
+It should not mean merely "available from parents".
 
 TODO: Decide whether exactness is needed in the first formalization pass, or whether one-sided coverage is enough.
 - Exactness is needed, but it is already stated in `Invariant`.
@@ -171,9 +190,9 @@ The right dependency relation is local and witness-guided.
 - A class `A` depends on a class `B` if discharging the local fragment for `A` may require already knowing the class value of `B`.
 - In the first pass, this should be generated only from the local constructor / selector / tester skeleton actually used by `reduce`, not from arbitrary global logical consequences.
 
-The parent notion should not refer to the future assignment that we will construct.
-Instead, it must be defined entirely from the rewritten query together with the witness
-facts.
+The primitive object should be the query-forced parent relation. It should not refer to the
+future assignment that we will construct. Instead, it must be defined entirely from the
+rewritten query together with the witness facts.
 
 - The witness tester for a class fixes the constructor symbol at the head.
 - The rewritten query may also force certain positions of that constructor term, via a
@@ -185,6 +204,11 @@ facts.
 This gives a dependency notion that is determined before the construction begins, so the
 topological sort does not circularly depend on the structure that will only be built later.
 
+Valid selector applications cannot be eliminated from the story, because they are one of the
+ways the query forces parent positions. But entire selector chains only need to appear when
+proving that the resulting order really is topological; they do not need to be the primitive
+definition of dependency.
+
 TODO: Define the active witness tester attached to a class representative.
 - yep, this is the tester that is true in the witness structure. The fact that the witness structure satisfies the rewritten theory guarantees that there is exactly one such tester (I think there is even an inversion rule for this)
 
@@ -193,6 +217,8 @@ TODO: Define the associated witness constructor skeleton for a class.
 
 TODO: Define the tuple (or finite partial map of positions) of parent classes forced by the
 current rewritten query and witness-valid selector / constructor facts.
+- This should be the main formal object used by the coding agent: a finite partial map from
+  constructor positions to witness classes, extracted from the local query fragment.
 - Yes, do this
 
 TODO: Define the dependency relation in terms of those parent classes.
@@ -208,9 +234,11 @@ TODO: Prove acyclicity of this dependency relation from `hw_acyc`.
 TODO: Refactor `initialPending` to choose a reverse topological ordering of this dependency graph.
 - Yes, do this, because it is necessary in order to thread through the corresponding invariant that as you process the pending list, the child equivalence classes have been fixed by the PartialAssignment
 
-TODO: Make explicit the selector-chain formulation of reachability used by the topological
-sort, and prove that the reverse topological ordering implies the selector-chain invariant
-stated above for the head and tail of `pending`.
+TODO: Make explicit the selector-chain formulation of reachability used only in the proof
+that the topological ordering is sound.
+- Treat the query-forced parent relation and the direct readiness invariant above as
+  primitive. Use selector-chain reachability only as a derived notion in the proof that the
+  chosen order is indeed topological.
 
 ## What one `reduce` step must compute
 
@@ -222,6 +250,8 @@ For a head representative `r` with `pending = r :: rs`, one reduction step shoul
 The crucial missing piece is that `query'` must be explicit.
 
 It should not be described only informally as “sentences mentioning only already-fixed classes”.
+It should be obtained by removing exactly the head-local fragment determined by the current
+head class and the query-forced relations attached to it, not by arbitrary weakening.
 
 Instead, define a concrete predicate such as:
 
@@ -263,7 +293,7 @@ TODO: Write the exact constructor-forced predicate on a residual sentence / loca
 - Yes, do this
 
 TODO: Prove uniqueness of the forced head value from ANF shape plus head readiness.
-- Actually, this may not be necessary, but it should be true and there is no harm in proving it. It should be easy to show.
+- Probably not necessary. Stop and request clarification if you think it necessary.
 
 It will also be necessary to prove the fully determined term satisfies the discharged fragment. This case is overall very similar to case 2 once the uniquely determined interpretation has been constructed.
 
@@ -277,10 +307,10 @@ TODO: State precisely which selector sentences count as valid for the current he
 - This is similar to Freeness.lean (selector_chain_valid), but in the case of the witness structure which selectors are valid is determined by which tester is true (recall that a single tester is interpreted as true on the current head class)
 
 TODO: Prove the active constructor extracted from the witness model is unique.
-- may not be necessary (see above), but harmless to do if you find it necessary.
+- - Probably not necessary (see above). Stop and request clarification if you think it necessary.
 
 TODO: Prove the collected selector equalities determine the corresponding argument classes.
-- similarly, may not be necessary, do not do unless it turns out to be helpful. The important thing is to construct the thing and show that what was constructed satisfies the invariants, not necessarily to show that the thing you constructed is unique.
+- similarly, may not be necessary. Stop and request clarification if you think it necessary. The important thing is to construct the thing and show that what was constructed satisfies the invariants, not necessarily to show that the thing you constructed is unique.
 
 TODO: Prove the fully determined term satisfies the discharged fragment.
 - yes, and of course show that this satisfies the other invariants
@@ -319,17 +349,24 @@ have already been fixed.
 - Since `G.GroundTerm` is infinite, if there are infinitely many admissible choices then
   there exists one outside that finite bad set.
 
+Because commitment is classwise, defining the bad set as the ground terms currently used as
+interpretations of already-fixed witness-distinct classes is equivalent to defining it in
+terms of already-fixed classes themselves.
+
 The key point is locality.
 
 - Do not try to prove a global “all future consequences” theorem first.
 - Prove only that the current reduction step does not unify the current class with an
   already-fixed witness-distinct class.
+  - redundant to what is said later about "preserves the committed-unification invariant"
 - Then re-run the same local argument at later steps.
 
 TODO: Define the bad set in terms of the already-fixed witness classes, using the
 committed-unification invariant above.
+- yep, do this
 
 TODO: Prove the bad set is finite.
+- should be easy given that by assumption there is a finite number of constants mentioned in the query
 
 TODO: Prove the key uniqueness-case lemma: if the current constraints leave only one
 possible value for the current class, then that unique value is still not in the bad set.
@@ -337,9 +374,11 @@ This should follow from the inductive invariant that committed classes have so f
 unified exactly as in the witness structure.
 
 TODO: In the genuinely free case, use `[Infinite G.GroundTerm]` to pick a value outside the bad set.
+- this is applicable even when the current term has to be constructed from a specific constructor, and some but not all of the arguments of that constructor application are (currently fixed) equivalence classes.
 
 TODO: Prove the chosen value preserves the committed-unification invariant for the extended
 partial assignment.
+- yes, this is a key step in the proof
 
 ## Mapping the reduction step to `IsValidCommitment`
 
