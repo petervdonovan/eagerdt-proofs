@@ -302,6 +302,70 @@ theorem exactlyOneTesterTrue_unique
     exact hfalse tst₂ hne ((testerAtom_realize struct ϕ c tst₂).mpr h₂)
   exact heq1.trans heq2.symm
 
+/-- The active witness tester for an ANF constant `c`, given a witness model
+    `struct` that already satisfies `exactlyOneTesterTrue ϕ c` (which holds
+    for every `c ∈ mentionedConstants Γ` of the rewritten theory).
+
+    When `struct ⊨ exactlyOneTesterTrue ϕ c`, this is the unique tester whose
+    underlying `RelMap` holds at the interpretation of `c` in `struct`. When
+    that hypothesis fails, the value is unspecified (provided by
+    `Classical.choice` from a default tester instance, falling back through
+    `Nonempty (QF_DT.Tester G)`).
+
+    The corresponding active witness *constructor skeleton* for `c` is just
+    `(activeWitnessTester struct ϕ c).2 : G.Functions _`; the plan treats
+    that projection as the constructor symbol determined by the tester. -/
+noncomputable def activeWitnessTester
+    {G L : FirstOrder.Language} {M : Type w}
+    [Finite (QF_DT.Tester G)]
+    (struct : L.Anf.Structure M)
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (c : L.Anf.Functions 0) [Nonempty (QF_DT.Tester G)] : QF_DT.Tester G :=
+  open Classical in
+  if h : ∃ tst : QF_DT.Tester G,
+      struct.RelMap ((ϕ.anf).onRelation (QF_DT.Tester.embed tst))
+                    (fun _ => struct.funMap c default)
+    then h.choose
+    else Classical.arbitrary _
+
+/-- Spec for `activeWitnessTester`: when `struct ⊨ exactlyOneTesterTrue ϕ c`,
+    the chosen tester really is the one true at `c`'s interpretation. -/
+theorem activeWitnessTester_holds
+    {G L : FirstOrder.Language} {M : Type w}
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (struct : L.Anf.Structure M)
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (c : L.Anf.Functions 0)
+    (h : struct ⊨ exactlyOneTesterTrue ϕ c) :
+    struct.RelMap ((ϕ.anf).onRelation
+        (QF_DT.Tester.embed (activeWitnessTester struct ϕ c)))
+      (fun _ => struct.funMap c default) := by
+  classical
+  obtain ⟨tst, htst⟩ := exactlyOneTesterTrue_exists struct ϕ c h
+  have hex : ∃ tst : QF_DT.Tester G,
+      struct.RelMap ((ϕ.anf).onRelation (QF_DT.Tester.embed tst))
+                    (fun _ => struct.funMap c default) :=
+    ⟨tst, htst⟩
+  unfold activeWitnessTester
+  rw [dif_pos hex]
+  exact hex.choose_spec
+
+/-- Uniqueness: when `struct ⊨ exactlyOneTesterTrue ϕ c`, the active tester is
+    the unique tester whose underlying `RelMap` holds at `c`'s interpretation. -/
+theorem activeWitnessTester_unique
+    {G L : FirstOrder.Language} {M : Type w}
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (struct : L.Anf.Structure M)
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (c : L.Anf.Functions 0)
+    (h : struct ⊨ exactlyOneTesterTrue ϕ c)
+    {tst : QF_DT.Tester G}
+    (htst : struct.RelMap ((ϕ.anf).onRelation (QF_DT.Tester.embed tst))
+                          (fun _ => struct.funMap c default)) :
+    tst = activeWitnessTester struct ϕ c :=
+  exactlyOneTesterTrue_unique struct ϕ c h tst (activeWitnessTester struct ϕ c)
+    htst (activeWitnessTester_holds struct ϕ c h)
+
 end R6_1_6_2_TesterElim
 
 def rewrite [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)] :=
