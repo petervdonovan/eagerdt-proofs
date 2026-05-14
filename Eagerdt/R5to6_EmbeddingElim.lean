@@ -649,6 +649,133 @@ theorem residualQuery_mem_iff
     γ ∈ residualQuery struct_w s r ↔
       γ ∈ s.query ∧ ¬ ConsumedByHead struct_w s r γ := Iff.rfl
 
+/-! ### Witness-guided dependency relation
+
+The dependency relation below is a property of `(Γ, struct_w, ϕ)` alone — it
+does not refer to the algorithmic state `State`, the partial assignment
+`C`, or the `pending` list. The intuition:
+
+* Every ANF constant `a` has, via the witness model `struct_w`, a unique
+  *active witness tester* `(arity, f) := activeWitnessTester struct_w ϕ a`
+  determined by `exactlyOneTesterTrue ϕ a`. (Well-defined for every `a`
+  whose witness class arises in the rewritten theory; when the hypothesis
+  fails, `activeWitnessTester` falls back to `Classical.arbitrary`.)
+* The "shape" of the class of `a` is therefore: a constructor application
+  of `f` with `arity` arguments. The arguments are themselves witness
+  classes.
+* A sentence in `Γ` may *force* the i-th constructor position of [a] to
+  equal some specific class [b] — either by being a constructor equation
+  whose RHS is `func (.inl f) ts` with `ts i` a constant in [b], or by
+  being a selector equation `t = func (Selector.embed ⟨arity, f, i⟩)
+  (fun _ => a')` (which is valid because the active tester for [a]
+  matches the selector's expected tester) with `t` a constant in [b].
+
+This gives the *query-forced parent map* `parentClasses Γ a i`, a (set
+valued) partial map `Fin arity → Set (L.Anf.Functions 0)`. The
+*dependency relation* is: `b ≺ a` iff `b` lies in `parentClasses Γ a i`
+for some `i`. Acyclicity of `≺` will be transferred from `hw_acyc` in a
+later step. -/
+
+/-- Sentence-level: `γ` is a *constructor equation in [a] under symbol `f`*
+    if it has the shape `.equal (.func a' default) (.func (ϕ.anf.onFunction
+    (.inl f)) ts)` with `sameClass_w a' a`. The argument tuple `ts` is the
+    finite map of forced parent terms at each constructor position. -/
+def IsConstructorEqInClass
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    (a : L.Anf.Functions 0) {arity : ℕ} (f : G.Functions arity)
+    (γ : L.Anf.Sentence)
+    (ts : Fin arity → L.Anf.Term (Empty ⊕ Fin 0)) : Prop :=
+  ∃ a' : L.Anf.Functions 0,
+    sameClass_w struct_w a' a ∧
+    γ = .equal (.func a' default) (.func (ϕ.anf.onFunction (.inl f)) ts)
+
+/-- Sentence-level: `γ` is a *selector equation forcing position `i` of [a]
+    under symbol `f`* if it has the shape `.equal t (.func (ϕ.anf.onFunction
+    (QF_DT.Selector.embed ⟨arity, f, i⟩)) (fun _ => .func a' default))` with
+    `sameClass_w a' a`. The LHS `t` is the forced parent term at position
+    `i`. The selector application is *valid* in the witness when
+    `(arity, f)` matches the active witness tester for [a]. -/
+def IsSelectorEqInClass
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    (a : L.Anf.Functions 0) {arity : ℕ} (f : G.Functions arity)
+    (i : Fin arity)
+    (γ : L.Anf.Sentence)
+    (t : L.Anf.Term (Empty ⊕ Fin 0)) : Prop :=
+  ∃ a' : L.Anf.Functions 0,
+    sameClass_w struct_w a' a ∧
+    γ = .equal t (.func (ϕ.anf.onFunction (QF_DT.Selector.embed ⟨arity, f, i⟩))
+                        (fun _ => .func a' default))
+
+/-- Witness-guided parent class set at position `i` for the class of `a`,
+    under the active witness tester `tst := activeWitnessTester struct_w ϕ a`
+    (with arity `tst.1` and constructor symbol `tst.2`).
+
+    A constant `b` is in `parentClasses Γ struct_w ϕ a i` iff some sentence
+    in `Γ` is either:
+
+    * a constructor equation in [a] under `tst.2` whose i-th argument is the
+      constant term of some `b'` with `sameClass_w b' b`, or
+    * a selector equation in [a] under `tst.2` at position `i` whose LHS is
+      the constant term of some `b'` with `sameClass_w b' b`.
+
+    This is the finite partial map of positions described in the plan: for
+    each `i`, the set `parentClasses Γ struct_w ϕ a i` is the (possibly
+    empty) set of class representatives forced at that position. -/
+def parentClasses
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (Γ : L.Anf.Theory)
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    (a : L.Anf.Functions 0)
+    (i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1) :
+    Set (L.Anf.Functions 0) :=
+  let tst := R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a
+  { b | ∃ γ ∈ Γ, ∃ b' : L.Anf.Functions 0, sameClass_w struct_w b' b ∧
+      ((∃ ts : Fin tst.1 → L.Anf.Term (Empty ⊕ Fin 0),
+          ts i = .func b' default ∧
+          IsConstructorEqInClass struct_w ϕ a tst.2 γ ts)
+        ∨
+       IsSelectorEqInClass struct_w ϕ a tst.2 i γ (.func b' default)) }
+
+/-- The dependency relation on witness classes: `dependsOn Γ struct_w ϕ b a`
+    means "the class of `a` depends on the class of `b`", i.e. some position
+    of [a]'s active witness constructor is query-forced to a member of [b].
+
+    This is a property of `(Γ, struct_w, ϕ)` alone; it does not depend on
+    `State`, `pending`, or the partial assignment `C`. -/
+def dependsOn
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (Γ : L.Anf.Theory)
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    (b a : L.Anf.Functions 0) : Prop :=
+  ∃ i, b ∈ parentClasses Γ struct_w ϕ a i
+
+/-- Class invariance of `dependsOn` in its first argument: if `b₁` and `b₂`
+    are in the same witness class, then they have the same dependency status
+    relative to any `a`. (Follows from `sameClass_w` being an equivalence
+    relation and `parentClasses` being defined up to that equivalence on
+    `b'`.) -/
+theorem dependsOn_left_class_invariant
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (Γ : L.Anf.Theory)
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    {b₁ b₂ a : L.Anf.Functions 0}
+    (heq : sameClass_w struct_w b₁ b₂) :
+    dependsOn Γ struct_w ϕ b₁ a → dependsOn Γ struct_w ϕ b₂ a := by
+  rintro ⟨i, γ, hγΓ, b', hb'class, hcase⟩
+  refine ⟨i, γ, hγΓ, b', ?_, hcase⟩
+  exact sameClass_w_trans struct_w hb'class heq
+
+/-- Symmetric version: dependents of two same-class constants coincide. -/
+theorem dependsOn_left_class_invariant_iff
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (Γ : L.Anf.Theory)
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    {b₁ b₂ a : L.Anf.Functions 0}
+    (heq : sameClass_w struct_w b₁ b₂) :
+    dependsOn Γ struct_w ϕ b₁ a ↔ dependsOn Γ struct_w ϕ b₂ a :=
+  ⟨dependsOn_left_class_invariant Γ struct_w ϕ heq,
+   dependsOn_left_class_invariant Γ struct_w ϕ (sameClass_w_symm struct_w heq)⟩
+
 /-- The single algorithmic content of the model construction: under the
     `Invariant` hypothesis, a valid commitment exists for the head of the
     pending list. The proof is by case analysis on `c`'s role in `s.query`
