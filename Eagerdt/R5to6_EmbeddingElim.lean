@@ -371,6 +371,80 @@ end R6_1_6_2_TesterElim
 def rewrite [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)] :=
   R5A_ConstructorElim.rewrite ϕ ∘ R6_1_6_2_TesterElim.rewrite ϕ
 
+namespace R5A_ConstructorElim
+
+/-- For any list of sentences `lst`, the `foldr (· ⊔ ·) ⊥`-built sentence
+    has top-level constructor either `.falsum` (empty list) or `.imp` (cons),
+    so it never matches the `.equal const (.func (.inl _) _)` pattern of
+    `R5A_ConstructorElim.rewriteSentence`, which therefore returns the
+    singleton `{γ}`. -/
+private lemma rewriteSentence_foldr_sup
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (lst : List L.Anf.Sentence) :
+    R5A_ConstructorElim.rewriteSentence ϕ
+        (lst.foldr (· ⊔ ·) (⊥ : L.Anf.BoundedFormula Empty 0)) =
+      {lst.foldr (· ⊔ ·) (⊥ : L.Anf.BoundedFormula Empty 0)} := by
+  induction lst with
+  | nil => rfl
+  | cons head tail _ih => rfl
+
+/-- The `iSup`-built exclusivity sentence is preserved by R5A's
+    sentence rewrite. -/
+lemma rewriteSentence_exactlyOneTesterTrue
+    [Finite (QF_DT.Tester G)]
+    (ϕ : (QF_DT.Language G) →ᴸ L) (c : L.Anf.Functions 0) :
+    R5A_ConstructorElim.rewriteSentence ϕ
+        (R6_1_6_2_TesterElim.exactlyOneTesterTrue ϕ c) =
+      {R6_1_6_2_TesterElim.exactlyOneTesterTrue ϕ c} := by
+  classical
+  unfold R6_1_6_2_TesterElim.exactlyOneTesterTrue
+         FirstOrder.Language.BoundedFormula.iSup
+  exact rewriteSentence_foldr_sup ϕ _
+
+end R5A_ConstructorElim
+
+/-- Membership of the per-constant exclusivity sentence in the outer
+    rewrite: for any `c ∈ mentionedConstants Γ`, the sentence
+    `exactlyOneTesterTrue ϕ c` lives in `R5to6_EmbeddingElim.rewrite ϕ Γ`. -/
+lemma exactlyOneTesterTrue_mem_rewrite
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    (ϕ : (QF_DT.Language G) →ᴸ L) (Γ : L.Anf.Theory)
+    {c : L.Anf.Functions 0}
+    (hc : c ∈ R6_1_6_2_TesterElim.mentionedConstants Γ) :
+    R6_1_6_2_TesterElim.exactlyOneTesterTrue ϕ c ∈
+      R5to6_EmbeddingElim.rewrite ϕ Γ := by
+  classical
+  -- First place the sentence in the inner R6 rewrite.
+  have hR6 : R6_1_6_2_TesterElim.exactlyOneTesterTrue ϕ c ∈
+      R6_1_6_2_TesterElim.rewrite ϕ Γ := by
+    unfold R6_1_6_2_TesterElim.rewrite
+    refine Set.mem_union_left _ ?_
+    refine Set.mem_union_right _ ?_
+    exact ⟨c, hc, rfl⟩
+  -- Then lift through the outer R5A rewrite using the singleton lemma.
+  show R6_1_6_2_TesterElim.exactlyOneTesterTrue ϕ c ∈
+      R5A_ConstructorElim.rewrite ϕ (R6_1_6_2_TesterElim.rewrite ϕ Γ)
+  unfold R5A_ConstructorElim.rewrite
+  refine Set.mem_iUnion.mpr ⟨_, Set.mem_iUnion.mpr ⟨hR6, ?_⟩⟩
+  rw [R5A_ConstructorElim.rewriteSentence_exactlyOneTesterTrue]
+  exact rfl
+
+/-- The witness model `struct_w` of the rewritten theory satisfies the
+    per-constant exclusivity sentence for every `c ∈ mentionedConstants Γ`.
+    This is the entry point used by `commit_exists` to invoke
+    `activeWitnessTester` on each class representative. -/
+theorem exactlyOneTesterTrue_in_witness
+    {G L : FirstOrder.Language} {M : Type w}
+    [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
+    (struct_w : L.Anf.Structure M)
+    (ϕ : (QF_DT.Language G) →ᴸ L)
+    (Γ : L.Anf.Theory)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    {c : L.Anf.Functions 0}
+    (hc : c ∈ R6_1_6_2_TesterElim.mentionedConstants Γ) :
+    struct_w ⊨ R6_1_6_2_TesterElim.exactlyOneTesterTrue ϕ c :=
+  hw_sat.realize_of_mem _ (exactlyOneTesterTrue_mem_rewrite ϕ Γ hc)
+
 /-! ## Model construction (hard direction of equisatisfiability)
 
 The hard (`→`) direction of `equisatisfiability` says:
