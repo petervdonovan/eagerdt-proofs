@@ -776,6 +776,143 @@ theorem dependsOn_left_class_invariant_iff
   ⟨dependsOn_left_class_invariant Γ struct_w ϕ heq,
    dependsOn_left_class_invariant Γ struct_w ϕ (sameClass_w_symm struct_w heq)⟩
 
+/-! ### Unified "fully forced" head case (Steps 6 + 7)
+
+Cases 6 (constructor-forced) and 7 (selector+tester-forced) of the plan
+share a single semantic core once the dependency relation is in place: in
+*both* cases, every position of the head's active witness constructor has
+its parent class determined by the rewritten query *and* every such
+parent class is already fixed at the current state. The only difference
+is whether the position is forced by a constructor equation or by a
+selector equation — and that difference has already been absorbed into
+`parentClasses` (which lumps both kinds of evidence into the same set).
+
+So the constructor-forced and selector+tester-forced cases are dispatched
+by the same code path, parameterized on the predicate `isFullyForced`
+defined below. The genuinely distinct case is the bad-set / partially-free
+case (Case 3 in the plan), which is the only one that actually requires
+`[Infinite G.GroundTerm]`. -/
+
+/-- The head representative `r` is *fully forced at state `s`* iff every
+    position of [r]'s active witness constructor has at least one
+    query-forced parent class member that is already fixed at `s`.
+
+    This is the unifying predicate for cases 6 (constructor-forced) and
+    7 (selector+tester-forced) of the plan: in both cases, the head ground
+    term is uniquely determined by the (already-fixed) parent classes. -/
+def isFullyForced
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (Γ : L.Anf.Theory)
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    (s : @State G L) (r : L.Anf.Functions 0) : Prop :=
+  ∀ i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).1,
+    ∃ b ∈ parentClasses Γ struct_w ϕ r i, isFixed struct_w s b
+
+/-- Pick a parent constant for position `i` from the witnesses provided by
+    `isFullyForced`. The choice is arbitrary at each position; the
+    well-definedness lemma below shows the resulting head ground term is
+    independent of the choice (modulo the invariant). -/
+noncomputable def chosenParent
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    {s : @State G L} {r : L.Anf.Functions 0}
+    (h : isFullyForced Γ struct_w ϕ s r)
+    (i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).1) :
+    L.Anf.Functions 0 := (h i).choose
+
+/-- Pick the committed pair witnessing `chosenParent`'s fixedness. -/
+noncomputable def chosenParentPair
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    {s : @State G L} {r : L.Anf.Functions 0}
+    (h : isFullyForced Γ struct_w ϕ s r)
+    (i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).1) :
+    L.Anf.Functions 0 × G.GroundTerm :=
+  (h i).choose_spec.2.choose
+
+theorem chosenParentPair_mem_C
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    {s : @State G L} {r : L.Anf.Functions 0}
+    (h : isFullyForced Γ struct_w ϕ s r)
+    (i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).1) :
+    chosenParentPair h i ∈ s.C :=
+  (h i).choose_spec.2.choose_spec.1
+
+theorem chosenParentPair_sameClass
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    {s : @State G L} {r : L.Anf.Functions 0}
+    (h : isFullyForced Γ struct_w ϕ s r)
+    (i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).1) :
+    sameClass_w struct_w (chosenParentPair h i).1 (chosenParent h i) :=
+  (h i).choose_spec.2.choose_spec.2
+
+/-- The forced ground term for the head class, built as a constructor
+    application of the active witness constructor symbol to the committed
+    interpretations of the chosen parent constants at each position.
+
+    Unifying step for cases 6 and 7: this single definition produces the
+    head ground term whether the positions were originally forced by a
+    constructor equation, by selector equations, or by any mix of the two. -/
+noncomputable def forcedHeadTerm
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    {s : @State G L} {r : L.Anf.Functions 0}
+    (h : isFullyForced Γ struct_w ϕ s r) : G.GroundTerm :=
+  let tst := R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r
+  QF_DT.constructorMap tst.2 (fun i => (chosenParentPair h i).2)
+
+/-- Well-definedness of `forcedHeadTerm`: any other valid choice of parent
+    constants and committed pairs yields the same ground term, *provided*
+    each alternative parent at position `i` lies in the same witness class
+    as `chosenParent h i`. The class-uniqueness hypothesis is genuine
+    content — different sentences in `Γ` could in principle force the same
+    position to different witness classes; `commit_exists` discharges that
+    by reasoning from `hw_sat` (the witness model satisfies every forcing
+    sentence, so if two sentences force position `i` to two different
+    constants, those constants must be in the same witness class).
+
+    The well-definedness conclusion itself is then a direct consequence of
+    invariant clause (5) (committed-unification exactness): same-class
+    committed constants receive equal ground terms. -/
+theorem forcedHeadTerm_eq_of_class_aligned
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    {s : @State G L} {r : L.Anf.Functions 0}
+    (h : isFullyForced Γ struct_w ϕ s r)
+    (hI : Invariant ϕ struct_w s)
+    (altPair :
+      Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).1 →
+        L.Anf.Functions 0 × G.GroundTerm)
+    (altMem : ∀ i, altPair i ∈ s.C)
+    (altClass : ∀ i, sameClass_w struct_w (altPair i).1 (chosenParent h i)) :
+    forcedHeadTerm h =
+      QF_DT.constructorMap
+        (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).2
+        (fun i => (altPair i).2) := by
+  show QF_DT.constructorMap
+        (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).2
+        (fun i => (chosenParentPair h i).2) = _
+  unfold QF_DT.constructorMap
+  refine congrArg _ ?_
+  funext i
+  have hExact : ∀ p ∈ s.C, ∀ q ∈ s.C,
+      p.2 = q.2 ↔ sameClass_w struct_w p.1 q.1 := hI.2.2.2.2
+  have hch_mem := chosenParentPair_mem_C h i
+  have hch_class := chosenParentPair_sameClass h i
+  have hclass : sameClass_w struct_w (chosenParentPair h i).1 (altPair i).1 :=
+    sameClass_w_trans struct_w hch_class
+      (sameClass_w_symm struct_w (altClass i))
+  exact (hExact (chosenParentPair h i) hch_mem (altPair i) (altMem i)).mpr hclass
+
+
 /-- The single algorithmic content of the model construction: under the
     `Invariant` hypothesis, a valid commitment exists for the head of the
     pending list. The proof is by case analysis on `c`'s role in `s.query`
