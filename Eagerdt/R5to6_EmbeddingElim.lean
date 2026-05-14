@@ -589,6 +589,66 @@ def IsValidCommitment
   -- Committed-unification exactness preserved.
   (∀ p ∈ post.C, ∀ q ∈ post.C, p.2 = q.2 ↔ sameClass_w struct_w p.1 q.1)
 
+/-- A constant `c` of `Γ` is *fixed at state `s`* if there is a committed
+    pair in `s.C` whose first component lies in the same witness class as
+    `c`. Equivalently (by clauses 4 and 5 of the invariant), every constant
+    in the class of `c` already appears in `s.C` and is committed to the
+    same ground term. -/
+def isFixed (struct_w : L.Anf.Structure Mw)
+    (s : @State G L) (c : L.Anf.Functions 0) : Prop :=
+  ∃ p ∈ s.C, sameClass_w struct_w p.1 c
+
+/-- A residual sentence `γ` is *consumed by the head representative `r`*
+    when every ANF constant `γ` mentions either lies in the witness class
+    of `r` itself or is already fixed at the current state.
+
+    Intuition: once we commit `r`'s class to a concrete ground term, every
+    constant `γ` mentions has a determined interpretation (the new
+    `r`-class commitments cover the `r`-class mentions, and the existing
+    `s.C` covers all other mentions), so the witness model's truth of `γ`
+    transports to the new partial assignment.
+
+    The residual query is the complement: `query' := { γ ∈ s.query | ¬ ConsumedByHead struct_w s r γ }`. -/
+def ConsumedByHead (struct_w : L.Anf.Structure Mw)
+    (s : @State G L) (r : L.Anf.Functions 0) (γ : L.Anf.Sentence) : Prop :=
+  ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ,
+    sameClass_w struct_w c r ∨ isFixed struct_w s c
+
+/-- The explicit residual query produced by processing head representative
+    `r` at state `s`: drop exactly those sentences consumed by the head. -/
+noncomputable def residualQuery (struct_w : L.Anf.Structure Mw)
+    (s : @State G L) (r : L.Anf.Functions 0) : L.Anf.Theory :=
+  { γ ∈ s.query | ¬ ConsumedByHead struct_w s r γ }
+
+/-- Step 5 readiness lemma: every sentence in `residualQuery` mentions some
+    constant whose witness class is *not* in `r`'s class and *not* yet
+    fixed — i.e. the negation of `ConsumedByHead`. This is the key fact
+    used to re-establish the class-pending invariant on the tail. -/
+theorem residualQuery_witness_unfixed
+    (struct_w : L.Anf.Structure Mw)
+    (s : @State G L) (r : L.Anf.Functions 0)
+    {γ : L.Anf.Sentence} (hγ : γ ∈ residualQuery struct_w s r) :
+    ∃ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ,
+      ¬ sameClass_w struct_w c r ∧ ¬ isFixed struct_w s c := by
+  classical
+  have hin : γ ∈ s.query := hγ.1
+  have hncons : ¬ ConsumedByHead struct_w s r γ := hγ.2
+  -- Negate the universal: get a witnessing constant.
+  unfold ConsumedByHead at hncons
+  push_neg at hncons
+  obtain ⟨c, hcMem, hcNotR, hcNotFixed⟩ := hncons
+  exact ⟨c, hcMem, hcNotR, hcNotFixed⟩
+
+/-- The previously-fixed constants (those already in `s.C`) cannot be
+    consumed away from the residual unless every mention of theirs is
+    accounted for. In particular, every sentence in `s.query` that is
+    *not* consumed by `r` is precisely a sentence in `residualQuery`. -/
+theorem residualQuery_mem_iff
+    (struct_w : L.Anf.Structure Mw)
+    (s : @State G L) (r : L.Anf.Functions 0) (γ : L.Anf.Sentence) :
+    γ ∈ residualQuery struct_w s r ↔
+      γ ∈ s.query ∧ ¬ ConsumedByHead struct_w s r γ := Iff.rfl
+
 /-- The single algorithmic content of the model construction: under the
     `Invariant` hypothesis, a valid commitment exists for the head of the
     pending list. The proof is by case analysis on `c`'s role in `s.query`
@@ -598,7 +658,7 @@ def IsValidCommitment
     `reduce` reduce to `Classical.choose_spec` of this existence claim. -/
 theorem commit_exists
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (ϕ : (QF_DT.Language G) →ᴸ L) (struct_w : L.Anf.Structure Mw)
     (Γ : L.Anf.Theory)
     (_hshape : Anf.isAnfShapedTheory (L := L) Γ)
@@ -612,7 +672,7 @@ theorem commit_exists
 
 noncomputable def commitForHead
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
     (Γ : L.Anf.Theory)
@@ -638,7 +698,7 @@ noncomputable def commitForHead
     solver, which only calls `reduce` on nonempty `pending`). -/
 noncomputable def reduce
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
     (Γ : L.Anf.Theory)
@@ -659,7 +719,7 @@ noncomputable def reduce
     described in the plan) lives entirely in `commit_exists`. -/
 theorem commitForHead_spec
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
     (Γ : L.Anf.Theory)
@@ -713,7 +773,7 @@ theorem commitForHead_spec
     backward transport invoked at every recursive return. -/
 theorem reduce_sound
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
     (Γ : L.Anf.Theory)
@@ -739,7 +799,7 @@ theorem reduce_sound
     `reduce`, this is just `List.length_cons` on the nonempty case. -/
 theorem reduce_decreases
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
     (Γ : L.Anf.Theory)
@@ -758,7 +818,7 @@ theorem reduce_decreases
 
 theorem reduce_preserves_invariant
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
     (Γ : L.Anf.Theory)
@@ -914,7 +974,7 @@ noncomputable def baseCase
     realizing structure. Recursion is on `s.pending.length`. -/
 noncomputable def solve
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (ϕ : (QF_DT.Language G) →ᴸ L)
     (struct_w : L.Anf.Structure Mw)
     (Γ : L.Anf.Theory)
@@ -1856,7 +1916,7 @@ theorem equisatisfiability_easy
     structure on `G.GroundTerm`. -/
 theorem equisatisfiability_hard
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (Γ : L.Anf.Theory) [Finite Γ] (_hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hex : ∃ l : List (L.Anf.Functions 0),
       ∀ γ ∈ Γ, ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ l)
@@ -1889,7 +1949,7 @@ theorem equisatisfiability_hard
 
 theorem equisatisfiability
     [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)]
-    [Infinite (G.GroundTerm)]
+    [Infinite (G.GroundTerm)] [Nonempty (QF_DT.Tester G)]
     (Γ : L.Anf.Theory) [Finite Γ] (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hex : ∃ l : List (L.Anf.Functions 0),
       ∀ γ ∈ Γ, ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ, c ∈ l)
