@@ -776,6 +776,320 @@ theorem dependsOn_left_class_invariant_iff
   ⟨dependsOn_left_class_invariant Γ struct_w ϕ heq,
    dependsOn_left_class_invariant Γ struct_w ϕ (sameClass_w_symm struct_w heq)⟩
 
+/-! ### Step 4 (topological-order layer): semantic theorems
+
+Two semantic theorems about `parentClasses` / `dependsOn` underlie the
+reverse-topological order on `pending`. Both are proof-deferred at this
+point: the present file provides the *interface* (lemmas in usable form)
+so that consumers (`commit_exists`, `initialPending`, etc.) can be
+developed against a stable surface; the deferred proofs are described in
+`.github/prompts/plan-r5to6-refactor-completion.prompt.md` (§§1a–1c).
+
+The two facts are:
+
+* `parentClasses_position_unique` (§1a): at any fixed position `i` of the
+  head class's active witness constructor, all query-forced parent
+  classes coincide as witness classes.
+* `dependsOn_irreflexive_class` (§1b–1c, irreflexive corollary): a class
+  cannot witness-class-depend on itself.
+
+These two are everything the topological-order layer below
+(`IsTopoOrdered`, `PendingReady`, `head_ready`) needs from acyclicity in
+order to deliver head-readiness to the fully-forced commit branch. -/
+
+/-- Class-uniqueness of `parentClasses` per position: any two parent
+    witnesses at the same position `i` of `[a]` must lie in the same
+    witness class.
+
+    Semantically: the active witness tester for `[a]` fixes the
+    constructor symbol of `[a]`'s witness value, so the i-th argument of
+    that constructor has a unique value in `struct_w`. Any sentence in
+    `Γ` forcing position `i` to a specific class evaluates in `struct_w`
+    to that unique value (because `struct_w ⊨ rewrite ϕ Γ` by `hw_sat`).
+
+    Proof deferred — see §1a of the continuation plan. -/
+theorem parentClasses_position_unique
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
+    {a : L.Anf.Functions 0}
+    {i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1}
+    {b₁ b₂ : L.Anf.Functions 0}
+    (h₁ : b₁ ∈ parentClasses Γ struct_w ϕ a i)
+    (h₂ : b₂ ∈ parentClasses Γ struct_w ϕ a i) :
+    sameClass_w struct_w b₁ b₂ := by
+  classical
+  -- The unique target value: the i-th selector of `tst` applied to [a]'s value.
+  let selVal : Mw := struct_w.funMap
+      (ϕ.anf.onFunction (QF_DT.Selector.embed
+        ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
+         (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2, i⟩))
+      (fun _ : Fin 1 => struct_w.funMap a default)
+  -- Helpers: realization of constant- and selector-shaped terms reduce to
+  -- the corresponding `funMap` calls, modulo `Fin 0`-trivial argument
+  -- functions.
+  have hreal0 : ∀ (c : L.Anf.Functions 0),
+      FirstOrder.Language.Term.realize
+        (Sum.elim (default : Empty → Mw) (default : Fin 0 → Mw))
+        (.func c (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0))
+          : L.Anf.Term (Empty ⊕ Fin 0))
+        = struct_w.funMap c default := by
+    intro c
+    show struct_w.funMap c _ = struct_w.funMap c _
+    congr 1; funext j; exact Fin.elim0 j
+  have hreal_sel : ∀ (a' : L.Anf.Functions 0)
+    (s : (QF_DT.Language G).Functions 1),
+      FirstOrder.Language.Term.realize
+        (Sum.elim (default : Empty → Mw) (default : Fin 0 → Mw))
+        (.func (ϕ.anf.onFunction s)
+            (fun _ : Fin 1 => .func a'
+              (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))
+            : L.Anf.Term (Empty ⊕ Fin 0))
+        = struct_w.funMap (ϕ.anf.onFunction s)
+            (fun _ : Fin 1 => struct_w.funMap a' default) := by
+    intro a' s
+    show struct_w.funMap _ _ = struct_w.funMap _ _
+    congr 1; funext _
+    show struct_w.funMap a' _ = struct_w.funMap a' _
+    congr 1; funext j; exact Fin.elim0 j
+  -- Reduction: every parent witness evaluates to selVal.
+  suffices key : ∀ b ∈ parentClasses Γ struct_w ϕ a i,
+                  struct_w.funMap b default = selVal by
+    show struct_w.funMap b₁ default = struct_w.funMap b₂ default
+    rw [key b₁ h₁, ← key b₂ h₂]
+  intro b hb
+  obtain ⟨γ, hγΓ, b', hb'class, hcase⟩ := hb
+  -- hb'class : sameClass_w struct_w b' b, i.e. funMap b' default = funMap b default.
+  rw [show struct_w.funMap b default = struct_w.funMap b' default from hb'class.symm]
+  -- Reduce both arms uniformly: produce an `a'` with sameClass_w a' a and
+  -- the selector equation realized in struct_w.
+  suffices h : ∃ a' : L.Anf.Functions 0,
+      sameClass_w struct_w a' a ∧
+      struct_w.funMap b' default
+        = struct_w.funMap (ϕ.anf.onFunction
+            (QF_DT.Selector.embed
+              ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
+               (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2, i⟩))
+            (fun _ : Fin 1 => struct_w.funMap a' default) by
+    obtain ⟨a', ha'class, heq⟩ := h
+    rw [heq]
+    -- ha'class : funMap a' default = funMap a default; rewrite under congr.
+    show struct_w.funMap _ (fun _ : Fin 1 => struct_w.funMap a' default) = selVal
+    show struct_w.funMap _ (fun _ : Fin 1 => struct_w.funMap a' default)
+       = struct_w.funMap _ (fun _ : Fin 1 => struct_w.funMap a default)
+    congr 1; funext _; exact ha'class
+  rcases hcase with ⟨ts, hts_i, hcon⟩ | hsel
+  · -- CONSTRUCTOR CASE: γ has shape `.equal (.func a' default)
+    --   (.func (ϕ.anf.onFunction (.inl tst.2)) ts)` with ts i = .func b' default.
+    -- R5A.rewriteSentence emits a per-position selector axiom; by hInj the
+    -- emitted symbol coincides with `Selector.embed ⟨tst.1, tst.2, i⟩`.
+    sorry
+  · -- SELECTOR CASE: γ ∈ Γ is itself the desired selector axiom.
+    obtain ⟨a', ha'class, hγ_eq⟩ := hsel
+    refine ⟨a', ha'class, ?_⟩
+    subst hγ_eq
+    -- The "γ" sentence we work with, rewritten to use the
+    -- `R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a` projections.
+    set sembed : (QF_DT.Language G).Functions 1 :=
+      QF_DT.Selector.embed
+        ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
+         (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2, i⟩ with hsembed
+    set γ : L.Anf.Sentence :=
+      FirstOrder.Language.BoundedFormula.equal
+        (.func b' (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))
+        (.func (ϕ.anf.onFunction sembed)
+          (fun _ : Fin 1 => .func a'
+            (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))) with hγdef
+    -- γ ∈ R6.rewrite ϕ Γ via Γ-membership.
+    have hγ_inR6 : γ ∈ R6_1_6_2_TesterElim.rewrite ϕ Γ := by
+      unfold R6_1_6_2_TesterElim.rewrite
+      exact Set.mem_union_left _ (Set.mem_union_left _ hγΓ)
+    -- The selector head is `Sum.inl (ϕ.onFunction sembed)` (with `sembed = Sum.inr _`),
+    -- which has no constructor preimage by injectivity of ϕ.
+    have hpre : R5A_ConstructorElim.constructorPreimage? ϕ
+        (ϕ.onFunction sembed) = none := by
+      unfold R5A_ConstructorElim.constructorPreimage?
+      have hno : ¬ ∃ f' : G.Functions 1,
+          ϕ.onFunction (Sum.inl f' : (QF_DT.Language G).Functions 1)
+            = ϕ.onFunction sembed := by
+        rintro ⟨f', hf'⟩
+        have h_sum := hInj.onFunction hf'
+        rw [hsembed, QF_DT.Selector.embed] at h_sum
+        cases h_sum
+      simp only [hno, dite_false]
+    -- Therefore R5A.rewriteSentence on γ returns {γ}: the match
+    -- on γ takes the `.equal const (.func (.inl f) ts)` branch (since
+    -- `ϕ.anf.onFunction sembed = Sum.inl (ϕ.onFunction sembed)`), then the
+    -- `none` branch of `constructorPreimage?`.
+    have hγ_in_R5A : γ ∈ R5A_ConstructorElim.rewriteSentence ϕ γ := by
+      have hrew : R5A_ConstructorElim.rewriteSentence ϕ γ = {γ} := by
+        show R5A_ConstructorElim.rewriteSentence ϕ
+            (FirstOrder.Language.BoundedFormula.equal
+              (.func b' (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))
+              (.func (Sum.inl (ϕ.onFunction sembed) : L.Anf.Functions 1)
+                (fun _ : Fin 1 => .func a'
+                  (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0))))) = {γ}
+        simp only [R5A_ConstructorElim.rewriteSentence, hpre]
+        rfl
+      rw [hrew]
+      exact rfl
+    -- γ ∈ rewrite ϕ Γ.
+    have hγ_in : γ ∈ rewrite ϕ Γ := by
+      show γ ∈ R5A_ConstructorElim.rewrite ϕ (R6_1_6_2_TesterElim.rewrite ϕ Γ)
+      unfold R5A_ConstructorElim.rewrite
+      exact Set.mem_iUnion.mpr ⟨γ,
+        Set.mem_iUnion.mpr ⟨hγ_inR6, hγ_in_R5A⟩⟩
+    -- Realize γ via hw_sat.
+    have hreal := hw_sat.realize_of_mem _ hγ_in
+    -- hreal : Term.realize ... LHS = Term.realize ... RHS
+    have hLHS := hreal0 b'
+    have hRHS := hreal_sel a' sembed
+    -- Goal:
+    --   funMap b' default = funMap (ϕ.anf.onFunction sembed)
+    --                              (fun _ => funMap a' default)
+    show struct_w.funMap b' default
+       = struct_w.funMap (ϕ.anf.onFunction sembed)
+            (fun _ : Fin 1 => struct_w.funMap a' default)
+    rw [← hLHS, ← hRHS]
+    exact hreal
+
+/-- Class-irreflexivity of `dependsOn` (the irreflexive special case of
+    full acyclicity): a class cannot witness-class-depend on itself.
+
+    Proof deferred — see §1b–1c of the continuation plan. The intended
+    argument: a self-loop `dependsOn r r` produces (via the
+    edge-to-selector-step bridge) a one-step nonempty valid selector
+    chain whose endpoint coincides with its start, contradicting
+    `Freeness.infinitelyAcyclic ϕ.anf struct_w`. -/
+theorem dependsOn_irreflexive_class
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (_hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (_hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (_hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (_hInj : FirstOrder.Language.LHom.Injective ϕ)
+    {b r : L.Anf.Functions 0}
+    (_hsame : sameClass_w struct_w b r) :
+    ¬ dependsOn Γ struct_w ϕ b r := sorry
+
+/-! ### Reverse-topological order on the pending list
+
+The pending list of `State` must be processed in reverse topological
+order with respect to `dependsOn`: the head must have every query-forced
+parent class already committed into `s.C`. The definitions below capture
+this intrinsically (`IsTopoOrdered`) plus a coverage invariant relating
+pending classes to the dependency relation (`PendingReady`).
+
+The key consumer lemma is `head_ready`: under
+`PendingReady` together with `dependsOn_irreflexive_class`, the head of
+a nonempty pending list has all of its query-forced parent classes
+fixed by `s.C`. This is the bridge from `parentClasses` to
+`isFullyForced` used by the unified fully-forced commit branch
+(§§2–2c of the continuation plan). -/
+
+/-- A list of class representatives is in reverse topological order
+    w.r.t. `dependsOn`: at every cons `r :: rs`, no element in (the
+    class of) `rs` is a parent of `r`. -/
+def IsTopoOrdered
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (Γ : L.Anf.Theory)
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L) :
+    List (L.Anf.Functions 0) → Prop
+  | [] => True
+  | r :: rs =>
+      (∀ b, dependsOn Γ struct_w ϕ b r →
+          ¬ ∃ b' ∈ rs, sameClass_w struct_w b b') ∧
+      IsTopoOrdered Γ struct_w ϕ rs
+
+/-- Taking the tail of a topo-ordered list preserves topo-ordering. -/
+theorem IsTopoOrdered.tail
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    {r : L.Anf.Functions 0} {rs : List (L.Anf.Functions 0)}
+    (h : IsTopoOrdered Γ struct_w ϕ (r :: rs)) :
+    IsTopoOrdered Γ struct_w ϕ rs := h.2
+
+/-- Pending-readiness predicate, threaded alongside `Invariant` through
+    the model-construction algorithm:
+
+    1. `s.pending` is in reverse topological order w.r.t. `dependsOn`;
+    2. every class that some still-pending class depends on is either
+       already fixed by `s.C` or has a representative in `s.pending`.
+
+    Combined with `dependsOn_irreflexive_class` (which kills the
+    same-class-as-head case), this is what makes `head_ready` go
+    through. -/
+def PendingReady
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    (Γ : L.Anf.Theory)
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    (s : @State G L) : Prop :=
+  IsTopoOrdered Γ struct_w ϕ s.pending ∧
+  (∀ r ∈ s.pending, ∀ b, dependsOn Γ struct_w ϕ b r →
+      isFixed struct_w s b ∨
+      ∃ b' ∈ s.pending, sameClass_w struct_w b b')
+
+/-- Head-readiness: when `s.pending = c :: cs`, every class that `c`
+    depends on is already fixed by `s.C`. This is the bridge from the
+    dependency relation to `isFullyForced`. -/
+theorem head_ready
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
+    {s : @State G L} {c : L.Anf.Functions 0} {cs : List (L.Anf.Functions 0)}
+    (hp : s.pending = c :: cs)
+    (hPR : PendingReady Γ struct_w ϕ s)
+    {b : L.Anf.Functions 0}
+    (hdep : dependsOn Γ struct_w ϕ b c) :
+    isFixed struct_w s b := by
+  have hc_in : c ∈ s.pending := by rw [hp]; exact List.mem_cons_self
+  rcases hPR.2 c hc_in b hdep with hfix | ⟨b', hb'mem, hsame⟩
+  · exact hfix
+  -- b' lies in pending = c :: cs.
+  rw [hp] at hb'mem
+  rcases List.mem_cons.mp hb'mem with hbc | hbcs
+  · -- b' = c, so b is same-class to c, contradicting irreflexivity of dependsOn.
+    subst hbc
+    exact (dependsOn_irreflexive_class hw_sat hw_acyc hgt_w hInj hsame hdep).elim
+  · -- b' ∈ cs, contradicting the topo-ordering clause for the head.
+    have hTop := hPR.1
+    rw [hp] at hTop
+    exact (hTop.1 b hdep ⟨b', hbcs, hsame⟩).elim
+
+/-- Existence of a reverse-topologically-ordered representative list
+    covering (up to witness class) every constant mentioned in `Γ`.
+
+    Proof deferred — see §§1b–1d of the continuation plan. The intended
+    argument: `dependsOn` is acyclic (from `hw_acyc` via the
+    edge-to-selector-step bridge); `L.Anf.Functions 0` is finite by the
+    typeclass assumptions on the surrounding pipeline; so by standard
+    finite-acyclic-graph machinery a reverse-topological order on a
+    covering set of class representatives exists. -/
+theorem exists_topo_covering
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)] [Finite (L.Anf.Functions 0)]
+    (Γ : L.Anf.Theory)
+    (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
+    (_hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (_hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (_hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (_hInj : FirstOrder.Language.LHom.Injective ϕ) :
+    ∃ l : List (L.Anf.Functions 0),
+      (∀ γ ∈ Γ, ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ,
+          ∃ r ∈ l, sameClass_w struct_w c r) ∧
+      IsTopoOrdered Γ struct_w ϕ l := sorry
+
 /-! ### Unified "fully forced" head case (Steps 6 + 7)
 
 Cases 6 (constructor-forced) and 7 (selector+tester-forced) of the plan
@@ -928,6 +1242,7 @@ theorem commit_exists
     (_hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (_hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (_hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
     (_hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
     (_hp : s.pending = c :: cs) (_hI : Invariant ϕ struct_w s) :
@@ -943,6 +1258,7 @@ noncomputable def commitForHead
     (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (c : L.Anf.Functions 0) :
     @PartialAssignment G L × L.Anf.Theory :=
@@ -952,7 +1268,7 @@ noncomputable def commitForHead
       let cs := h.choose
       let hp : s.pending = c :: cs := h.choose_spec.1
       let hI : Invariant ϕ struct_w s := h.choose_spec.2
-      let ex := commit_exists ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs hp hI
+      let ex := commit_exists ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s c cs hp hI
       (ex.choose, ex.choose_spec.choose)
     else ([], s.query)
 
@@ -969,12 +1285,13 @@ noncomputable def reduce
     (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) : @State G L :=
   match s.pending with
   | [] => s
   | c :: cs =>
-      let nc := commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c
+      let nc := commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s c
       { C := s.C ++ nc.1, query := nc.2, pending := cs }
 
 /-- The single specification lemma for `commitForHead`. Both `reduce_sound`
@@ -990,14 +1307,15 @@ theorem commitForHead_spec
     (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L)
     (c : L.Anf.Functions 0) (cs : List (L.Anf.Functions 0))
     (hp : s.pending = c :: cs)
     (hI : Invariant ϕ struct_w s) :
     let post : @State G L :=
-      { C := s.C ++ (commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c).1,
-        query := (commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c).2,
+      { C := s.C ++ (commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s c).1,
+        query := (commitForHead ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s c).2,
         pending := cs }
     (post.Realizable ϕ → s.Realizable ϕ) ∧
     (∀ γ ∈ post.query,
@@ -1025,7 +1343,7 @@ theorem commitForHead_spec
   set cs' := hex.choose with hcs_def
   set hp' : s.pending = c :: cs' := hex.choose_spec.1
   set hI' : Invariant ϕ struct_w s := hex.choose_spec.2
-  have ex := commit_exists ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs' hp' hI'
+  have ex := commit_exists ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s c cs' hp' hI'
   have hspec := ex.choose_spec.choose_spec
   -- `hspec` is `IsValidCommitment ϕ struct_w s c cs' commits query'`, but
   -- we need it on `cs`. Substitute via `hcs : cs' = cs`.
@@ -1044,9 +1362,10 @@ theorem reduce_sound
     (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (hI : Invariant ϕ struct_w s) :
-    (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s).Realizable ϕ →
+    (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s).Realizable ϕ →
       s.Realizable ϕ := by
   unfold reduce
   match hp : s.pending with
@@ -1056,7 +1375,7 @@ theorem reduce_sound
       exact h
   | c :: cs =>
       intro h
-      exact ((commitForHead_spec ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs hp hI).1) h
+      exact ((commitForHead_spec ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s c cs hp hI).1) h
 
 /-- Strict decrease of `pending` under `reduce`, used as the termination
     measure for the recursive solver. With the head-popping definition of
@@ -1070,9 +1389,10 @@ theorem reduce_decreases
     (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (h : s.pending ≠ []) :
-    (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s).pending.length
+    (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s).pending.length
       < s.pending.length := by
   unfold reduce
   match hp : s.pending with
@@ -1089,9 +1409,10 @@ theorem reduce_preserves_invariant
     (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L) (hI : Invariant ϕ struct_w s) :
-    Invariant ϕ struct_w (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) := by
+    Invariant ϕ struct_w (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s) := by
   unfold reduce
   match hp : s.pending with
   | [] =>
@@ -1106,7 +1427,7 @@ theorem reduce_preserves_invariant
       · simpa using hI.2.2.2.1
       · simpa using hI.2.2.2.2
   | c :: cs =>
-      have hspec := commitForHead_spec ϕ struct_w Γ hshape hw_sat hw_acyc hInj s c cs hp hI
+      have hspec := commitForHead_spec ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s c cs hp hI
       refine ⟨?_, ?_, ?_, ?_, ?_⟩
       · intro γ hγ
         exact hspec.2.1 γ hγ
@@ -1245,6 +1566,7 @@ noncomputable def solve
     (hshape : Anf.isAnfShapedTheory (L := L) Γ)
     (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
     (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (s : @State G L)
     (hI : Invariant ϕ struct_w s) :
@@ -1253,15 +1575,15 @@ noncomputable def solve
   · have hempty : s.query = ∅ := invariant_pending_empty ϕ struct_w s hI hp
     exact baseCase ϕ struct_w s hempty hI hInj
   · have hI' : Invariant ϕ struct_w
-        (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) :=
-      reduce_preserves_invariant ϕ struct_w Γ hshape hw_sat hw_acyc hInj s hI
+        (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s) :=
+      reduce_preserves_invariant ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s hI
     have hdec :
-        (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s).pending.length
+        (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s).pending.length
           < s.pending.length :=
-      reduce_decreases ϕ struct_w Γ hshape hw_sat hw_acyc hInj s hp
-    have ih := solve ϕ struct_w Γ hshape hw_sat hw_acyc hInj
-      (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hInj s) hI'
-    exact reduce_sound ϕ struct_w Γ hshape hw_sat hw_acyc hInj s hI ih
+      reduce_decreases ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s hp
+    have ih := solve ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj
+      (reduce (G := G) (L := L) ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s) hI'
+    exact reduce_sound ϕ struct_w Γ hshape hw_sat hw_acyc hgt_w hInj s hI ih
 termination_by s.pending.length
 
 /-- A choice of pending equivalence-class representatives, one per `c` mentioned
@@ -2156,10 +2478,11 @@ theorem equisatisfiability_easy
              struct.groundTermsInEmbeddingImage ϕ.anf ∧ struct ⊨ Γ) :
     ∃ M : Type 0, ∃ _ : Nonempty M,
       ∃ struct : L.Anf.Structure M,
+        struct.groundTermsInEmbeddingImage ϕ.anf ∧
         Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ := by
   classical
   rcases h with ⟨M, hne, struct, hgt, hΓ⟩
-  refine ⟨M, hne, struct, ?_, ?_⟩
+  refine ⟨M, hne, struct, hgt, ?_, ?_⟩
   · -- `infinitelyAcyclic`: every selector step on an `inGroundTermImage`
     -- element matches `e ∘ selectorMap _` on the QF_DT preimage; canonical
     -- selectors strictly decrease term depth on a matching tester, so
@@ -2190,12 +2513,13 @@ theorem equisatisfiability_hard
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     (h : ∃ M : Type 0, ∃ _ : Nonempty M,
            ∃ struct : L.Anf.Structure M,
+             struct.groundTermsInEmbeddingImage ϕ.anf ∧
              Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ) :
     ∃ M : Type 0, ∃ _ : Nonempty M,
       ∃ struct : L.Anf.Structure M,
         struct.groundTermsInEmbeddingImage ϕ.anf ∧ struct ⊨ Γ := by
   classical
-  rcases h with ⟨Mw, _hMw, struct, hac, hsat⟩
+  rcases h with ⟨Mw, _hMw, struct, hgt_w, hac, hsat⟩
   -- Build the initial state from the witness, run `solve`, then extract
   -- the resulting `L.Anf.Structure G.GroundTerm`.
   let s₀ : @ModelConstruction.State G L :=
@@ -2203,7 +2527,7 @@ theorem equisatisfiability_hard
   have hI : ModelConstruction.Invariant ϕ struct s₀ :=
     ModelConstruction.initialState_invariant (G := G) (L := L) Γ struct ϕ hex hmentions
   obtain ⟨struct', hcd, _hC, hquery⟩ :=
-    ModelConstruction.solve ϕ struct Γ _hshape hsat hac hInj s₀ hI
+    ModelConstruction.solve ϕ struct Γ _hshape hsat hac hgt_w hInj s₀ hI
   -- `s₀.query = Γ`, so `struct' ⊨ Γ`.
   have hsatΓ : struct' ⊨ Γ := by
     have : s₀.query = Γ :=
@@ -2223,6 +2547,7 @@ theorem equisatisfiability
     (hInj : FirstOrder.Language.LHom.Injective ϕ) :
     (∃ M : Type 0, ∃ _ : Nonempty M,
       ∃ struct : L.Anf.Structure M,
+        struct.groundTermsInEmbeddingImage ϕ.anf ∧
         Freeness.infinitelyAcyclic ϕ.anf struct ∧ struct ⊨ rewrite ϕ Γ) ↔
     (∃ M : Type 0, ∃ _ : Nonempty M,
       ∃ struct : L.Anf.Structure M,
