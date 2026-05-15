@@ -1219,6 +1219,212 @@ theorem dependsOn_irreflexive_class
   have hne : chain ≠ [] := by simp [hchain]
   exact hw_acyc chain (struct_w.funMap r default) hvalid hne happly
 
+/-! ### Path-to-selector-chain bridge for `dependsOn`
+
+Generalisation of `dependsOn_irreflexive_class` from a single dependency
+edge to a full dependency path: any sequence of `dependsOn`-edges starting
+at `r` lifts to a valid `Freeness.selector_chain` whose application takes
+`funMap r default` to the `funMap` of the chain's last element. Combined
+with `Freeness.infinitelyAcyclic`, this rules out *cycles* of arbitrary
+length in `dependsOn` modulo `sameClass_w`. -/
+
+/-- The active witness tester at `r` holds at `funMap r default` whenever
+    `r` has any dependency edge (which guarantees `r` appears in some
+    `γ ∈ Γ`). Common bridge between the irreflexive (1-step) and full
+    (n-step) cycle arguments. -/
+private theorem activeTester_holds_of_dependsOn
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    {b r : L.Anf.Functions 0}
+    (hdep : dependsOn Γ struct_w ϕ b r) :
+    struct_w.RelMap
+      (ϕ.anf.onRelation
+        (QF_DT.Tester.embed
+          ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).1,
+           (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r).2⟩))
+      (fun _ : Fin 1 => struct_w.funMap r default) := by
+  classical
+  obtain ⟨_i, γ, hγΓ, _b', _hb'class, hcase⟩ := hdep
+  obtain ⟨a, ha_class, ha_mem⟩ : ∃ a : L.Anf.Functions 0,
+      sameClass_w struct_w a r ∧
+      a ∈ R6_1_6_2_TesterElim.mentionedConstants Γ := by
+    have ha_extract : ∃ a : L.Anf.Functions 0,
+        sameClass_w struct_w a r ∧
+        a ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ := by
+      rcases hcase with ⟨ts, _hts_i, ⟨a'', ha''class, hγ_eq⟩⟩
+                      | ⟨a', ha'class, hγ_eq⟩
+      · refine ⟨a'', ha''class, ?_⟩
+        rw [hγ_eq]
+        show a'' ∈
+          R6_1_6_2_TesterElim.mentionedConstantsTerm
+            ((.func a'' (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))
+              : L.Anf.Term (Empty ⊕ Fin 0)) ∪ _
+        exact Or.inl rfl
+      · refine ⟨a', ha'class, ?_⟩
+        rw [hγ_eq]
+        refine Or.inr ?_
+        show a' ∈ ⋃ _i : Fin 1,
+          R6_1_6_2_TesterElim.mentionedConstantsTerm
+            ((.func a' (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))
+              : L.Anf.Term (Empty ⊕ Fin 0))
+        exact Set.mem_iUnion.mpr ⟨0, rfl⟩
+    obtain ⟨a, hac, ham⟩ := ha_extract
+    exact ⟨a, hac, Set.mem_biUnion hγΓ ham⟩
+  have hsame_funMap : struct_w.funMap a default = struct_w.funMap r default :=
+    ha_class
+  have htst_eq : R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a =
+      R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r :=
+    R6_1_6_2_TesterElim.activeWitnessTester_class_invariant hsame_funMap
+  have hexcl : struct_w ⊨ R6_1_6_2_TesterElim.exactlyOneTesterTrue ϕ a :=
+    exactlyOneTesterTrue_in_witness struct_w ϕ Γ hw_sat ha_mem
+  have htester_a := R6_1_6_2_TesterElim.activeWitnessTester_holds
+    struct_w ϕ a hexcl
+  rw [htst_eq] at htester_a
+  rw [hsame_funMap] at htester_a
+  exact htester_a
+
+/-- A `List.IsChain` of dependency edges starting at `r` lifts to a
+    valid `Freeness.selector_chain` of the same length whose application
+    takes `funMap r default` to the `funMap` of the chain's last element. -/
+private theorem dependsOn_chain_lifts
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ) :
+    ∀ (chain : List (L.Anf.Functions 0)) (hne : chain ≠ []),
+      List.IsChain (fun a b => dependsOn Γ struct_w ϕ b a) chain →
+      ∃ sels : List (QF_DT.Selector G),
+        sels.length + 1 = chain.length ∧
+        Freeness.selector_chain_valid ϕ.anf struct_w
+          (struct_w.funMap (chain.head hne) default) sels ∧
+        Freeness.apply_selector_chain ϕ.anf struct_w
+          (struct_w.funMap (chain.head hne) default) sels =
+          struct_w.funMap (chain.getLast hne) default := by
+  intro chain hne hC
+  induction chain with
+  | nil => exact (hne rfl).elim
+  | cons r rest ih =>
+    match rest, hC with
+    | [], _ =>
+      refine ⟨[], rfl, ?_, ?_⟩
+      · exact funMap_default_inGroundTermImage hgt_w r
+      · rfl
+    | b :: rest', hC =>
+      have hpair := List.isChain_cons_cons.mp hC
+      have hrb : dependsOn Γ struct_w ϕ b r := hpair.1
+      have hCrest : List.IsChain
+          (fun a b => dependsOn Γ struct_w ϕ b a) (b :: rest') := hpair.2
+      obtain ⟨i, hb_in⟩ := hrb
+      let tst : QF_DT.Tester G :=
+        R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r
+      have heq := parentClass_realizes_selVal hw_sat hInj hb_in
+      obtain ⟨sels', hlen', hvalid', happly'⟩ :=
+        ih (List.cons_ne_nil _ _) hCrest
+      let sel : QF_DT.Selector G := ⟨tst.1, tst.2, i⟩
+      have hselEq :
+          struct_w.funMap (ϕ.anf.onFunction (QF_DT.Selector.embed sel))
+              (fun _ : Fin 1 => struct_w.funMap r default)
+            = struct_w.funMap b default := heq.symm
+      have hHead_rest : (b :: rest').head (List.cons_ne_nil _ _) = b := rfl
+      rw [hHead_rest] at hvalid' happly'
+      refine ⟨sel :: sels', ?_, ?_, ?_⟩
+      · show sels'.length + 1 + 1 = rest'.length + 2
+        rw [List.length_cons] at hlen'
+        omega
+      · refine ⟨funMap_default_inGroundTermImage hgt_w r, ?_, ?_⟩
+        · exact activeTester_holds_of_dependsOn (Γ := Γ) hw_sat ⟨i, hb_in⟩
+        · show Freeness.selector_chain_valid ϕ.anf struct_w
+            (struct_w.funMap (QF_DT.Selector.embed sel |> ϕ.anf.onFunction)
+              (fun _ : Fin 1 => struct_w.funMap r default)) sels'
+          rw [hselEq]
+          exact hvalid'
+      · show Freeness.apply_selector_chain ϕ.anf struct_w
+          (struct_w.funMap (QF_DT.Selector.embed sel |> ϕ.anf.onFunction)
+            (fun _ : Fin 1 => struct_w.funMap r default)) sels'
+          = struct_w.funMap ((r :: b :: rest').getLast (List.cons_ne_nil _ _)) default
+        rw [hselEq]
+        rw [show ((r :: b :: rest').getLast (List.cons_ne_nil _ _))
+              = ((b :: rest').getLast (List.cons_ne_nil _ _)) from
+            List.getLast_cons (List.cons_ne_nil _ _)]
+        exact happly'
+
+/-- Cycle-freeness of `dependsOn` modulo `sameClass_w`: any non-empty
+    `IsChain` of dependency edges of length ≥ 2 whose head and last are
+    `sameClass_w` to each other contradicts `Freeness.infinitelyAcyclic`. -/
+private theorem dependsOn_no_cycle
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
+    (chain : List (L.Anf.Functions 0)) (hne : chain ≠ [])
+    (hlen : 2 ≤ chain.length)
+    (hC : List.IsChain (fun a b => dependsOn Γ struct_w ϕ b a) chain)
+    (hcyc : sameClass_w struct_w (chain.getLast hne) (chain.head hne)) :
+    False := by
+  obtain ⟨sels, hlenS, hvalid, happly⟩ :=
+    dependsOn_chain_lifts (Γ := Γ) hw_sat hgt_w hInj chain hne hC
+  have hsels_ne : sels ≠ [] := by
+    intro h
+    rw [h, List.length_nil] at hlenS
+    omega
+  have hloop : Freeness.apply_selector_chain ϕ.anf struct_w
+      (struct_w.funMap (chain.head hne) default) sels
+      = struct_w.funMap (chain.head hne) default := by
+    rw [happly]; exact hcyc
+  exact hw_acyc sels (struct_w.funMap (chain.head hne) default)
+    hvalid hsels_ne hloop
+
+/-- Irreflexivity of `Relation.TransGen dependsOn`. Combined with the
+    `IsTrans` instance for `TransGen` and `Finite (L.Anf.Functions 0)`,
+    this yields well-foundedness via
+    `Finite.wellFounded_of_trans_of_irrefl`. -/
+private theorem TransGen_dependsOn_irrefl
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
+    (r : L.Anf.Functions 0) :
+    ¬ Relation.TransGen (dependsOn Γ struct_w ϕ) r r := by
+  intro h
+  obtain ⟨b, hrb, hbr⟩ := Relation.TransGen.head'_iff.mp h
+  obtain ⟨tail, hCtail, hLtail⟩ :=
+    List.exists_isChain_cons_of_relationReflTransGen hbr
+  -- Forward chain: r → b → ... → r (last entry is r).
+  have hCfwd : List.IsChain (dependsOn Γ struct_w ϕ) (r :: b :: tail) :=
+    List.isChain_cons_cons.mpr ⟨hrb, hCtail⟩
+  have hLfwd : (r :: b :: tail).getLast (List.cons_ne_nil _ _) = r := by
+    rw [List.getLast_cons (List.cons_ne_nil _ _)]
+    exact hLtail
+  -- Reverse to get an IsChain in the (parent-of) direction.
+  have hCrev : List.IsChain (fun a b => dependsOn Γ struct_w ϕ b a)
+      ((r :: b :: tail).reverse) :=
+    List.isChain_reverse.mpr hCfwd
+  have hRev_ne : (r :: b :: tail).reverse ≠ [] := by simp
+  have hRev_head : ((r :: b :: tail).reverse).head hRev_ne = r := by
+    rw [List.head_reverse hRev_ne]; exact hLfwd
+  have hRev_last : ((r :: b :: tail).reverse).getLast hRev_ne = r := by
+    rw [List.getLast_reverse hRev_ne]; rfl
+  have hRev_len : 2 ≤ ((r :: b :: tail).reverse).length := by
+    simp [List.length_reverse]
+  apply dependsOn_no_cycle (Γ := Γ) hw_sat hw_acyc hgt_w hInj
+    ((r :: b :: tail).reverse) hRev_ne hRev_len hCrev
+  rw [hRev_head, hRev_last]
+  exact sameClass_w_refl struct_w r
+
 /-! ### Reverse-topological order on the pending list
 
 The pending list of `State` must be processed in reverse topological
@@ -1323,14 +1529,59 @@ theorem exists_topo_covering
     [Finite (G.Functions 0)] [Finite (L.Anf.Functions 0)]
     (Γ : L.Anf.Theory)
     (struct_w : L.Anf.Structure Mw) (ϕ : (QF_DT.Language G) →ᴸ L)
-    (_hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
-    (_hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
-    (_hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
-    (_hInj : FirstOrder.Language.LHom.Injective ϕ) :
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ) :
     ∃ l : List (L.Anf.Functions 0),
       (∀ γ ∈ Γ, ∀ c ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ,
           ∃ r ∈ l, sameClass_w struct_w c r) ∧
-      IsTopoOrdered Γ struct_w ϕ l := sorry
+      IsTopoOrdered Γ struct_w ϕ l := by
+  classical
+  haveI : Fintype (L.Anf.Functions 0) := Fintype.ofFinite _
+  -- Well-foundedness of `TransGen dependsOn` on the finite carrier.
+  haveI : IsTrans (L.Anf.Functions 0) (Relation.TransGen (dependsOn Γ struct_w ϕ)) :=
+    ⟨@Relation.TransGen.trans _ _⟩
+  haveI : Std.Irrefl (Relation.TransGen (dependsOn Γ struct_w ϕ)) :=
+    ⟨TransGen_dependsOn_irrefl hw_sat hw_acyc hgt_w hInj⟩
+  have hWF : WellFounded (Relation.TransGen (dependsOn Γ struct_w ϕ)) :=
+    Finite.wellFounded_of_trans_of_irrefl _
+  -- Auxiliary: every finite subset admits a topo-ordered enumeration.
+  suffices haux : ∀ s : Finset (L.Anf.Functions 0),
+      ∃ l : List (L.Anf.Functions 0),
+        (∀ x ∈ s, x ∈ l) ∧ (∀ x ∈ l, x ∈ s) ∧ IsTopoOrdered Γ struct_w ϕ l by
+    obtain ⟨l, hCov, _, hTopo⟩ := haux Finset.univ
+    refine ⟨l, ?_, hTopo⟩
+    intro _ _ c _
+    exact ⟨c, hCov c (Finset.mem_univ _), sameClass_w_refl struct_w c⟩
+  intro s
+  refine s.strongInductionOn (fun s ih => ?_)
+  by_cases hs : s = ∅
+  · refine ⟨[], ?_, ?_, ?_⟩
+    · intro x hx; simp [hs] at hx
+    · intro x hx; simp at hx
+    · trivial
+  · have hsNE : s.Nonempty := Finset.nonempty_iff_ne_empty.mpr hs
+    -- Extract a `TransGen dependsOn`-minimal element `r` of `s`.
+    obtain ⟨r, hrs, hrmin⟩ :=
+      hWF.has_min (s : Set (L.Anf.Functions 0))
+        (by rcases hsNE with ⟨x, hx⟩; exact ⟨x, hx⟩)
+    have hSub : s.erase r ⊂ s := Finset.erase_ssubset hrs
+    obtain ⟨l, hCov, hSubL, hTopo⟩ := ih (s.erase r) hSub
+    refine ⟨r :: l, ?_, ?_, ?_, hTopo⟩
+    · intro x hxs
+      by_cases hxr : x = r
+      · subst hxr; exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (hCov x (Finset.mem_erase.mpr ⟨hxr, hxs⟩))
+    · intro x hxl
+      rcases List.mem_cons.mp hxl with hxr | hxl'
+      · subst hxr; exact hrs
+      · exact Finset.mem_of_mem_erase (hSubL x hxl')
+    · rintro b hdep ⟨b', hb'l, hclass⟩
+      have hb'_s : b' ∈ s := Finset.mem_of_mem_erase (hSubL b' hb'l)
+      have hdep' : dependsOn Γ struct_w ϕ b' r :=
+        (dependsOn_left_class_invariant_iff Γ struct_w ϕ hclass).mp hdep
+      exact hrmin b' hb'_s (Relation.TransGen.single hdep')
 
 /-! ### Unified "fully forced" head case (Steps 6 + 7)
 
