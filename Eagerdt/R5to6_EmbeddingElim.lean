@@ -366,6 +366,20 @@ theorem activeWitnessTester_unique
   exactlyOneTesterTrue_unique struct ϕ c h tst (activeWitnessTester struct ϕ c)
     htst (activeWitnessTester_holds struct ϕ c h)
 
+/-- Class invariance: same-class constants share the same active witness
+    tester. This is a structural fact about `activeWitnessTester` because
+    its `Classical.choose` proposition only depends on `funMap c default`. -/
+theorem activeWitnessTester_class_invariant
+    {G L : FirstOrder.Language} {M : Type w}
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    {struct : L.Anf.Structure M}
+    {ϕ : (QF_DT.Language G) →ᴸ L}
+    {c d : L.Anf.Functions 0}
+    (h : struct.funMap c default = struct.funMap d default) :
+    activeWitnessTester struct ϕ c = activeWitnessTester struct ϕ d := by
+  unfold activeWitnessTester
+  rw [h]
+
 end R6_1_6_2_TesterElim
 
 def rewrite [Finite (QF_DT.Tester G)] [Finite (G.Functions 0)] :=
@@ -462,7 +476,7 @@ classes computed from the witness model.
 
 Below we set up the data types (`PartialAssignment`, `State`), the
 satisfiability predicate (`Realizable`), and the `reduce` / `reduce_sound` /
-`solve` skeleton, with bodies left as `sorry` for now. -/
+`solve` skeleton. -/
 
 namespace ModelConstruction
 
@@ -797,18 +811,12 @@ These two are everything the topological-order layer below
 (`IsTopoOrdered`, `PendingReady`, `head_ready`) needs from acyclicity in
 order to deliver head-readiness to the fully-forced commit branch. -/
 
-/-- Class-uniqueness of `parentClasses` per position: any two parent
-    witnesses at the same position `i` of `[a]` must lie in the same
-    witness class.
-
-    Semantically: the active witness tester for `[a]` fixes the
-    constructor symbol of `[a]`'s witness value, so the i-th argument of
-    that constructor has a unique value in `struct_w`. Any sentence in
-    `Γ` forcing position `i` to a specific class evaluates in `struct_w`
-    to that unique value (because `struct_w ⊨ rewrite ϕ Γ` by `hw_sat`).
-
-    Proof deferred — see §1a of the continuation plan. -/
-theorem parentClasses_position_unique
+/-- Every parent witness `b ∈ parentClasses Γ struct_w ϕ a i` evaluates in
+    `struct_w` to the same value: the i-th selector of [a]'s active witness
+    constructor applied to [a]'s value. This is the key semantic content; both
+    `parentClasses_position_unique` and `dependsOn_irreflexive_class` follow
+    from it (the latter via Freeness's `infinitelyAcyclic`). -/
+theorem parentClass_realizes_selVal
     [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
     [Finite (G.Functions 0)]
     {Γ : L.Anf.Theory}
@@ -817,17 +825,14 @@ theorem parentClasses_position_unique
     (hInj : FirstOrder.Language.LHom.Injective ϕ)
     {a : L.Anf.Functions 0}
     {i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1}
-    {b₁ b₂ : L.Anf.Functions 0}
-    (h₁ : b₁ ∈ parentClasses Γ struct_w ϕ a i)
-    (h₂ : b₂ ∈ parentClasses Γ struct_w ϕ a i) :
-    sameClass_w struct_w b₁ b₂ := by
+    {b : L.Anf.Functions 0}
+    (hb : b ∈ parentClasses Γ struct_w ϕ a i) :
+    struct_w.funMap b default
+      = struct_w.funMap (ϕ.anf.onFunction (QF_DT.Selector.embed
+          ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
+           (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2, i⟩))
+          (fun _ : Fin 1 => struct_w.funMap a default) := by
   classical
-  -- The unique target value: the i-th selector of `tst` applied to [a]'s value.
-  let selVal : Mw := struct_w.funMap
-      (ϕ.anf.onFunction (QF_DT.Selector.embed
-        ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
-         (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2, i⟩))
-      (fun _ : Fin 1 => struct_w.funMap a default)
   -- Helpers: realization of constant- and selector-shaped terms reduce to
   -- the corresponding `funMap` calls, modulo `Fin 0`-trivial argument
   -- functions.
@@ -855,14 +860,7 @@ theorem parentClasses_position_unique
     congr 1; funext _
     show struct_w.funMap a' _ = struct_w.funMap a' _
     congr 1; funext j; exact Fin.elim0 j
-  -- Reduction: every parent witness evaluates to selVal.
-  suffices key : ∀ b ∈ parentClasses Γ struct_w ϕ a i,
-                  struct_w.funMap b default = selVal by
-    show struct_w.funMap b₁ default = struct_w.funMap b₂ default
-    rw [key b₁ h₁, ← key b₂ h₂]
-  intro b hb
   obtain ⟨γ, hγΓ, b', hb'class, hcase⟩ := hb
-  -- hb'class : sameClass_w struct_w b' b, i.e. funMap b' default = funMap b default.
   rw [show struct_w.funMap b default = struct_w.funMap b' default from hb'class.symm]
   -- Reduce both arms uniformly: produce an `a'` with sameClass_w a' a and
   -- the selector equation realized in struct_w.
@@ -876,23 +874,77 @@ theorem parentClasses_position_unique
             (fun _ : Fin 1 => struct_w.funMap a' default) by
     obtain ⟨a', ha'class, heq⟩ := h
     rw [heq]
-    -- ha'class : funMap a' default = funMap a default; rewrite under congr.
-    show struct_w.funMap _ (fun _ : Fin 1 => struct_w.funMap a' default) = selVal
     show struct_w.funMap _ (fun _ : Fin 1 => struct_w.funMap a' default)
        = struct_w.funMap _ (fun _ : Fin 1 => struct_w.funMap a default)
     congr 1; funext _; exact ha'class
   rcases hcase with ⟨ts, hts_i, hcon⟩ | hsel
-  · -- CONSTRUCTOR CASE: γ has shape `.equal (.func a' default)
-    --   (.func (ϕ.anf.onFunction (.inl tst.2)) ts)` with ts i = .func b' default.
-    -- R5A.rewriteSentence emits a per-position selector axiom; by hInj the
-    -- emitted symbol coincides with `Selector.embed ⟨tst.1, tst.2, i⟩`.
-    sorry
-  · -- SELECTOR CASE: γ ∈ Γ is itself the desired selector axiom.
+  · -- CONSTRUCTOR CASE.
+    obtain ⟨a'', ha''class, hγ_eq⟩ := hcon
+    refine ⟨a'', ha''class, ?_⟩
+    let fL : L.Functions
+        (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1 :=
+      ϕ.onFunction (Sum.inl
+        (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2)
+    have hex : ∃ f' : G.Functions
+        (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
+        ϕ.onFunction (Sum.inl f' : (QF_DT.Language G).Functions _) = fL :=
+      ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2, rfl⟩
+    let f'' : G.Functions
+        (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1 :=
+      Classical.choose hex
+    have hf''spec : ϕ.onFunction
+        (Sum.inl f'' : (QF_DT.Language G).Functions _) = fL :=
+      Classical.choose_spec hex
+    have hf''eq : f''
+        = (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2 := by
+      have h := hInj.onFunction hf''spec
+      exact Sum.inl.inj h
+    have hpre : R5A_ConstructorElim.constructorPreimage? ϕ fL = some f'' := by
+      unfold R5A_ConstructorElim.constructorPreimage?
+      simp only [hex, dite_true]
+      rfl
+    let γ' : L.Anf.Sentence :=
+      FirstOrder.Language.BoundedFormula.equal
+        (ts i)
+        (.func (ϕ.anf.onFunction
+            (QF_DT.Selector.embed
+              ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
+               f'', i⟩))
+          (fun _ : Fin 1 => .func a''
+            (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0))))
+    have hγ_inR6 : γ ∈ R6_1_6_2_TesterElim.rewrite ϕ Γ := by
+      unfold R6_1_6_2_TesterElim.rewrite
+      exact Set.mem_union_left _ (Set.mem_union_left _ hγΓ)
+    have hγ'_in_R5A : γ' ∈ R5A_ConstructorElim.rewriteSentence ϕ γ := by
+      rw [hγ_eq]
+      show γ' ∈ R5A_ConstructorElim.rewriteSentence ϕ
+        (FirstOrder.Language.BoundedFormula.equal
+          (.func a'' (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))
+          (.func (Sum.inl fL : L.Anf.Functions _) ts))
+      simp only [R5A_ConstructorElim.rewriteSentence, hpre]
+      refine Set.mem_union_right _ ?_
+      exact ⟨i, rfl⟩
+    have hγ'_in : γ' ∈ rewrite ϕ Γ := by
+      show γ' ∈ R5A_ConstructorElim.rewrite ϕ (R6_1_6_2_TesterElim.rewrite ϕ Γ)
+      unfold R5A_ConstructorElim.rewrite
+      exact Set.mem_iUnion.mpr ⟨γ,
+        Set.mem_iUnion.mpr ⟨hγ_inR6, hγ'_in_R5A⟩⟩
+    have hreal := hw_sat.realize_of_mem _ hγ'_in
+    have hLHS := hreal0 b'
+    have hRHS := hreal_sel a'' (QF_DT.Selector.embed
+      ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1, f'', i⟩)
+    show struct_w.funMap b' default
+       = struct_w.funMap (ϕ.anf.onFunction
+            (QF_DT.Selector.embed
+              ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
+               (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).2, i⟩))
+            (fun _ : Fin 1 => struct_w.funMap a'' default)
+    rw [← hf''eq, ← hLHS, ← hts_i, ← hRHS]
+    exact hreal
+  · -- SELECTOR CASE.
     obtain ⟨a', ha'class, hγ_eq⟩ := hsel
     refine ⟨a', ha'class, ?_⟩
     subst hγ_eq
-    -- The "γ" sentence we work with, rewritten to use the
-    -- `R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a` projections.
     set sembed : (QF_DT.Language G).Functions 1 :=
       QF_DT.Selector.embed
         ⟨(R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1,
@@ -903,12 +955,9 @@ theorem parentClasses_position_unique
         (.func (ϕ.anf.onFunction sembed)
           (fun _ : Fin 1 => .func a'
             (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))) with hγdef
-    -- γ ∈ R6.rewrite ϕ Γ via Γ-membership.
     have hγ_inR6 : γ ∈ R6_1_6_2_TesterElim.rewrite ϕ Γ := by
       unfold R6_1_6_2_TesterElim.rewrite
       exact Set.mem_union_left _ (Set.mem_union_left _ hγΓ)
-    -- The selector head is `Sum.inl (ϕ.onFunction sembed)` (with `sembed = Sum.inr _`),
-    -- which has no constructor preimage by injectivity of ϕ.
     have hpre : R5A_ConstructorElim.constructorPreimage? ϕ
         (ϕ.onFunction sembed) = none := by
       unfold R5A_ConstructorElim.constructorPreimage?
@@ -920,10 +969,6 @@ theorem parentClasses_position_unique
         rw [hsembed, QF_DT.Selector.embed] at h_sum
         cases h_sum
       simp only [hno, dite_false]
-    -- Therefore R5A.rewriteSentence on γ returns {γ}: the match
-    -- on γ takes the `.equal const (.func (.inl f) ts)` branch (since
-    -- `ϕ.anf.onFunction sembed = Sum.inl (ϕ.onFunction sembed)`), then the
-    -- `none` branch of `constructorPreimage?`.
     have hγ_in_R5A : γ ∈ R5A_ConstructorElim.rewriteSentence ϕ γ := by
       have hrew : R5A_ConstructorElim.rewriteSentence ϕ γ = {γ} := by
         show R5A_ConstructorElim.rewriteSentence ϕ
@@ -936,46 +981,243 @@ theorem parentClasses_position_unique
         rfl
       rw [hrew]
       exact rfl
-    -- γ ∈ rewrite ϕ Γ.
     have hγ_in : γ ∈ rewrite ϕ Γ := by
       show γ ∈ R5A_ConstructorElim.rewrite ϕ (R6_1_6_2_TesterElim.rewrite ϕ Γ)
       unfold R5A_ConstructorElim.rewrite
       exact Set.mem_iUnion.mpr ⟨γ,
         Set.mem_iUnion.mpr ⟨hγ_inR6, hγ_in_R5A⟩⟩
-    -- Realize γ via hw_sat.
     have hreal := hw_sat.realize_of_mem _ hγ_in
-    -- hreal : Term.realize ... LHS = Term.realize ... RHS
     have hLHS := hreal0 b'
     have hRHS := hreal_sel a' sembed
-    -- Goal:
-    --   funMap b' default = funMap (ϕ.anf.onFunction sembed)
-    --                              (fun _ => funMap a' default)
     show struct_w.funMap b' default
        = struct_w.funMap (ϕ.anf.onFunction sembed)
             (fun _ : Fin 1 => struct_w.funMap a' default)
     rw [← hLHS, ← hRHS]
     exact hreal
 
+/-- Class-uniqueness of `parentClasses` per position: any two parent
+    witnesses at the same position `i` of `[a]` must lie in the same
+    witness class. Direct corollary of `parentClass_realizes_selVal`. -/
+theorem parentClasses_position_unique
+    [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
+    [Finite (G.Functions 0)]
+    {Γ : L.Anf.Theory}
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
+    {a : L.Anf.Functions 0}
+    {i : Fin (R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a).1}
+    {b₁ b₂ : L.Anf.Functions 0}
+    (h₁ : b₁ ∈ parentClasses Γ struct_w ϕ a i)
+    (h₂ : b₂ ∈ parentClasses Γ struct_w ϕ a i) :
+    sameClass_w struct_w b₁ b₂ := by
+  show struct_w.funMap b₁ default = struct_w.funMap b₂ default
+  rw [parentClass_realizes_selVal hw_sat hInj h₁,
+      ← parentClass_realizes_selVal hw_sat hInj h₂]
+
+/-- Term-model identity: realizing the lift of a ground G-term in the
+    QF_DT structure on G.GroundTerm gives the term itself. -/
+private theorem realize_lhom_self (g : G.GroundTerm) :
+    letI : (QF_DT.Language G).Structure G.GroundTerm := QF_DT.Structure G
+    (((QF_DT.lhom G).onTerm g).realize (default : Empty → G.GroundTerm)
+      : G.GroundTerm) = g := by
+  letI : (QF_DT.Language G).Structure G.GroundTerm := QF_DT.Structure G
+  induction g with
+  | var x => exact x.elim
+  | func f ts ih =>
+      show FirstOrder.Language.func f _ = FirstOrder.Language.func f _
+      congr 1; funext i; exact ih i
+
+/-- Helper: any value of the form `struct_w.funMap c default` lies in the
+    image of the ground-term embedding.
+
+    Bridge between `groundTermsInEmbeddingImage` (which gives an embedding
+    `e : QF_DT.Structure G ↪[QF_DT.Language G] reduct ϕ.anf struct_w`) and
+    `Freeness.inGroundTermImage` (which uses the unfolded form
+    `struct_w.realize default (ϕ.anf.onTerm ((QF_DT.lhom G).onTerm g))`). -/
+theorem funMap_default_inGroundTermImage
+    {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (c : L.Anf.Functions 0) :
+    Freeness.inGroundTermImage ϕ.anf struct_w
+      (struct_w.funMap c default) := by
+  classical
+  letI : (QF_DT.Language G).Structure G.GroundTerm := QF_DT.Structure G
+  letI : (QF_DT.Language G).Structure Mw :=
+    @FirstOrder.Language.LHom.reduct _ L.Anf ϕ.anf Mw struct_w
+  rcases hgt_w with ⟨e, hsurj⟩
+  -- The L.Anf.GroundTerm whose realize is funMap c default.
+  let t : L.Anf.GroundTerm :=
+    .func c (default : Fin 0 → L.Anf.Term Empty)
+  have ht_real : @FirstOrder.Language.Term.realize L.Anf Mw struct_w
+      Empty default t = struct_w.funMap c default := by
+    show struct_w.funMap c _ = struct_w.funMap c _
+    congr 1; funext j; exact Fin.elim0 j
+  -- Surjectivity gives g0 with e g0 = realize default t.
+  rcases hsurj t with ⟨g0, hg0⟩
+  refine ⟨g0, ?_⟩
+  -- We must show: struct_w.realize default (ϕ.anf.onTerm ((QF_DT.lhom G).onTerm g0))
+  --              = funMap c default.
+  -- Combining hg0 : e g0 = realize default t and ht_real, suffices to show
+  -- that the LHS equals e g0.
+  rw [← ht_real, ← hg0]
+  -- Goal: struct_w.realize default (ϕ.anf.onTerm ((QF_DT.lhom G).onTerm g0)) = e g0.
+  -- The reduct's realize on a (QF_DT.Language G)-term coincides with
+  -- struct_w.realize on its ϕ.anf.onTerm image (definitional/by LHom.realize_onTerm).
+  -- HomClass.realize_term e applied to (QF_DT.lhom G).onTerm g0 with v = default.
+  have hhom :
+      (((QF_DT.lhom G).onTerm g0).realize (e ∘ (default : Empty → G.GroundTerm))
+        : Mw)
+        = e (((QF_DT.lhom G).onTerm g0).realize
+            (default : Empty → G.GroundTerm)) :=
+    FirstOrder.Language.HomClass.realize_term e
+  -- Rewrite e ∘ default = default (Empty has unique map).
+  have hcomp : (e ∘ (default : Empty → G.GroundTerm))
+      = (default : Empty → Mw) := by funext x; exact x.elim
+  rw [hcomp] at hhom
+  -- Term-model identity: realizing `(QF_DT.lhom G).onTerm g0` in
+  -- QF_DT.Structure G gives g0 itself.
+  rw [realize_lhom_self g0] at hhom
+  -- Now hhom : Term.realize default (...) (in Mw via reduct) = e g0.
+  -- Goal: Structure.realize default (ϕ.anf.onTerm ...) struct_w = e g0.
+  -- These agree by LHom.realize_onTerm ϕ.anf.
+  rw [show (FirstOrder.Language.Structure.realize
+      (default : Empty → Mw)
+      (ϕ.anf.onTerm ((QF_DT.lhom G).onTerm g0)) struct_w
+      : Mw)
+    = ((QF_DT.lhom G).onTerm g0).realize (default : Empty → Mw) from
+      FirstOrder.Language.LHom.realize_onTerm _ _ _]
+  exact hhom
+
 /-- Class-irreflexivity of `dependsOn` (the irreflexive special case of
     full acyclicity): a class cannot witness-class-depend on itself.
 
-    Proof deferred — see §1b–1c of the continuation plan. The intended
-    argument: a self-loop `dependsOn r r` produces (via the
-    edge-to-selector-step bridge) a one-step nonempty valid selector
-    chain whose endpoint coincides with its start, contradicting
-    `Freeness.infinitelyAcyclic ϕ.anf struct_w`. -/
+    Proof strategy:
+
+    1. Suppose `dependsOn b r` holds, i.e. `b ∈ parentClasses Γ struct_w ϕ r i`
+       for some `i`.
+    2. By `parentClass_realizes_selVal`, `funMap b default` equals the
+       `i`-th selector of `r`'s active witness constructor applied to
+       `funMap r default`.
+    3. Combined with `hsame : funMap b default = funMap r default`, we get
+       `funMap r default = funMap (Selector.embed ⟨tst.1, tst.2, i⟩ |>
+        ϕ.anf.onFunction) (fun _ => funMap r default)`. This is exactly
+       `apply_selector_chain ϕ.anf struct_w (funMap r default) [⟨tst.1,
+        tst.2, i⟩] = funMap r default` — a self-loop.
+    4. Validity of this 1-step chain requires:
+        (a) `inGroundTermImage` at `funMap r default` — provided by
+            `funMap_default_inGroundTermImage` from `hgt_w`.
+        (b) Tester check `RelMap (Tester.embed ⟨tst.1, tst.2⟩ |>
+            ϕ.anf.onRelation) (fun _ => funMap r default)` — provided
+            by either the R5A-emitted tester axiom (constructor case)
+            or by `activeWitnessTester_holds` on a same-class mentioned
+            constant `a'` plus `activeWitnessTester_class_invariant`
+            (selector case).
+        (c) `inGroundTermImage` at the chain's endpoint, which equals
+            `funMap r default` by step 3.
+    5. `Freeness.infinitelyAcyclic` then gives the contradiction. -/
 theorem dependsOn_irreflexive_class
     [Finite (QF_DT.Tester G)] [Nonempty (QF_DT.Tester G)]
     [Finite (G.Functions 0)]
     {Γ : L.Anf.Theory}
     {struct_w : L.Anf.Structure Mw} {ϕ : (QF_DT.Language G) →ᴸ L}
-    (_hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
-    (_hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
-    (_hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
-    (_hInj : FirstOrder.Language.LHom.Injective ϕ)
+    (hw_sat : struct_w ⊨ R5to6_EmbeddingElim.rewrite ϕ Γ)
+    (hw_acyc : Freeness.infinitelyAcyclic ϕ.anf struct_w)
+    (hgt_w : struct_w.groundTermsInEmbeddingImage ϕ.anf)
+    (hInj : FirstOrder.Language.LHom.Injective ϕ)
     {b r : L.Anf.Functions 0}
-    (_hsame : sameClass_w struct_w b r) :
-    ¬ dependsOn Γ struct_w ϕ b r := sorry
+    (hsame : sameClass_w struct_w b r) :
+    ¬ dependsOn Γ struct_w ϕ b r := by
+  classical
+  rintro ⟨i, hb_mem⟩
+  -- Abbreviation for r's active witness tester (don't `set`: dependent typing
+  -- of `i : Fin tst.1` collides with `parentClass_realizes_selVal` shape).
+  let tst : QF_DT.Tester G :=
+    R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ r
+  -- Key equation: funMap b default = selVal i applied to funMap r default.
+  have heq := parentClass_realizes_selVal hw_sat hInj hb_mem
+  -- Combined with hsame: funMap r default is a self-loop at the i-th selector.
+  have hloop : struct_w.funMap r default
+      = struct_w.funMap (ϕ.anf.onFunction
+          (QF_DT.Selector.embed ⟨tst.1, tst.2, i⟩))
+          (fun _ : Fin 1 => struct_w.funMap r default) :=
+    hsame.symm.trans heq
+  -- Extract a witness `a` with `sameClass_w a r` and `a ∈ mentionedConstants`.
+  obtain ⟨γ, hγΓ, b', _hb'class, hcase⟩ := hb_mem
+  obtain ⟨a, ha_class, ha_mem⟩ : ∃ a : L.Anf.Functions 0,
+      sameClass_w struct_w a r ∧
+      a ∈ R6_1_6_2_TesterElim.mentionedConstants Γ := by
+    have ha_extract : ∃ a : L.Anf.Functions 0,
+        sameClass_w struct_w a r ∧
+        a ∈ R6_1_6_2_TesterElim.mentionedConstantsBoundedFormula γ := by
+      rcases hcase with ⟨ts, _hts_i, ⟨a'', ha''class, hγ_eq⟩⟩
+                      | ⟨a', ha'class, hγ_eq⟩
+      · refine ⟨a'', ha''class, ?_⟩
+        rw [hγ_eq]
+        show a'' ∈
+          R6_1_6_2_TesterElim.mentionedConstantsTerm
+            ((.func a'' (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))
+              : L.Anf.Term (Empty ⊕ Fin 0)) ∪ _
+        exact Or.inl rfl
+      · refine ⟨a', ha'class, ?_⟩
+        rw [hγ_eq]
+        refine Or.inr ?_
+        -- a' lies in the RHS term `.func (sel..) (fun _ => .func a' default)`.
+        show a' ∈ ⋃ _i : Fin 1,
+          R6_1_6_2_TesterElim.mentionedConstantsTerm
+            ((.func a' (default : Fin 0 → L.Anf.Term (Empty ⊕ Fin 0)))
+              : L.Anf.Term (Empty ⊕ Fin 0))
+        exact Set.mem_iUnion.mpr ⟨0, rfl⟩
+    obtain ⟨a, hac, ham⟩ := ha_extract
+    refine ⟨a, hac, ?_⟩
+    exact Set.mem_biUnion hγΓ ham
+  -- Active witness tester at `a` equals tst (at r), since they are same-class.
+  have hsame_funMap : struct_w.funMap a default = struct_w.funMap r default :=
+    ha_class
+  have htst_eq : R6_1_6_2_TesterElim.activeWitnessTester struct_w ϕ a = tst :=
+    R6_1_6_2_TesterElim.activeWitnessTester_class_invariant hsame_funMap
+  -- Tester relation holds at funMap a default = funMap r default.
+  have hexcl : struct_w ⊨ R6_1_6_2_TesterElim.exactlyOneTesterTrue ϕ a :=
+    exactlyOneTesterTrue_in_witness struct_w ϕ Γ hw_sat ha_mem
+  have htester_a := R6_1_6_2_TesterElim.activeWitnessTester_holds
+    struct_w ϕ a hexcl
+  rw [htst_eq] at htester_a
+  rw [hsame_funMap] at htester_a
+  -- Build the 1-step selector chain at funMap r default.
+  set chain : List (QF_DT.Selector G) := [⟨tst.1, tst.2, i⟩] with hchain
+  have hgt_r : Freeness.inGroundTermImage ϕ.anf struct_w
+      (struct_w.funMap r default) :=
+    funMap_default_inGroundTermImage hgt_w r
+  -- selector_chain_valid for the 1-step chain.
+  have hvalid : Freeness.selector_chain_valid ϕ.anf struct_w
+      (struct_w.funMap r default) chain := by
+    refine ⟨hgt_r, ?_, ?_⟩
+    · -- Tester check at the chain's start.
+      exact htester_a
+    · -- selector_chain_valid for the empty tail = inGroundTermImage at endpoint.
+      show Freeness.inGroundTermImage ϕ.anf struct_w _
+      -- The endpoint `funMap (sel..) (fun _ => funMap r default)` equals
+      -- `funMap r default` by `hloop`.
+      have : struct_w.funMap (ϕ.anf.onFunction
+            (QF_DT.Selector.embed ⟨tst.1, tst.2, i⟩))
+            (fun _ : Fin 1 => struct_w.funMap r default)
+          = struct_w.funMap r default := hloop.symm
+      rw [this]
+      exact hgt_r
+  -- apply_selector_chain on this chain returns funMap r default by hloop.
+  have happly : Freeness.apply_selector_chain ϕ.anf struct_w
+      (struct_w.funMap r default) chain = struct_w.funMap r default := by
+    show Freeness.apply_selector_chain ϕ.anf struct_w
+      (struct_w.funMap (ϕ.anf.onFunction
+        (QF_DT.Selector.embed ⟨tst.1, tst.2, i⟩))
+        (fun _ : Fin 1 => struct_w.funMap r default)) [] = _
+    show struct_w.funMap (ϕ.anf.onFunction
+        (QF_DT.Selector.embed ⟨tst.1, tst.2, i⟩))
+        (fun _ : Fin 1 => struct_w.funMap r default) = _
+    exact hloop.symm
+  -- Apply infinitelyAcyclic for contradiction.
+  have hne : chain ≠ [] := by simp [hchain]
+  exact hw_acyc chain (struct_w.funMap r default) hvalid hne happly
 
 /-! ### Reverse-topological order on the pending list
 
